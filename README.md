@@ -32,6 +32,77 @@
 cleanyourtv.com, are not run by this project ([#1004](https://github.com/Gathin23/cleanyourtv/issues/1004)).
 CleanYourTV publishes no app in any app store, and clean-your-tv.net is not ours either.
 
+## 48 Eldridge
+
+Home-screen studies for the Google TV at this house. The launcher stays the upstream app. Beside it: a lookbook to choose from in the morning, and a theme folder for each look that `tools/theme.sh` can push. Nothing here is a debloat list, and these steps are for you to run. This repo does not connect to the set.
+
+Open the lookbook: [docs/views/index.html](docs/views/index.html). Each study is drawn at 1920×1080, with screenshots beside the live pages.
+
+| View | What you are looking at |
+|---|---|
+| [Still](eldridge/views/still.html) | A large analog clock on warm paper. Thin ticks, one sea-glass second hand. |
+| [Hour](eldridge/views/hour.html) | The same hour in thin digital numerals, with a single accent line under it. |
+| [Puzzle](eldridge/views/puzzle.html) | One question for the date, taken from a fixed set of eight. The answer stays off the screen. |
+| [Ledger](eldridge/views/ledger.html) | Bitcoin, ether and the S&P in three rows, each with a sparkline. The figures are a sample, labelled as such. |
+| [Weather](eldridge/views/weather.html) | The time beside a sample sky: temperature, a short condition, the day. |
+| [Frame](eldridge/views/frame.html) | A slow frame. It rotates every picture `Images/` has accepted, clock at the left, apps along the bottom. |
+| [Focus](eldridge/views/focus.html) | A now-playing layout. The room is quiet; Apple TV is the marked app in the dock. |
+| [Tide](eldridge/views/tide.html) | The day in one sentence, drafted from the sample quotes and the sample sky. |
+
+The studies are light, in the manner of a Pathwater label: matte paper, generous empty space, one sea-glass accent, thin display type, and app names set large enough to read from the sofa. Netflix, YouTube, Prime Video, Disney+ and Apple TV sit on every study.
+
+### Switching views
+
+The lookbook is how you choose. The television shows a theme. From this folder, with USB debugging already on:
+
+```bash
+export TV_HOST=<TV_IP>
+tools/theme.sh eldridge/themes/still
+tools/theme.sh eldridge/themes/hour
+tools/theme.sh eldridge/themes/puzzle
+tools/theme.sh eldridge/themes/ledger
+tools/theme.sh eldridge/themes/weather
+tools/theme.sh eldridge/themes/frame
+tools/theme.sh eldridge/themes/focus
+tools/theme.sh eldridge/themes/tide
+tools/theme.sh --reset
+```
+
+Pushing a theme restarts Home. `--reset` returns to the built-in look. Each theme's `dock_apps` lists those five packages. Change that list to the packages actually installed; a missing one is skipped, and empty slots stay empty.
+
+The launcher draws its clock and tiles in light type, so the themes are the same quiet compositions on a matte stone ground. On the set, Still and Hour open the clock screensaver (Back, or after a short idle). Frame rotates the prepared pictures every 10 minutes and shows each picture's name. Focus turns on the cinematic shelf, with the focused app's name above the dock. Weather and Tide turn on the time-of-day sky. The giant analog face, the puzzle text, the three sample quotes and the one-line day live in the lookbook: the launcher has no network permission, and those files are the data interface (`eldridge/views/markets.js`, `weather.js`, `puzzles.js`). Replace the objects in them when you want new sample copy. Do not put a key in them.
+
+### Images
+
+Drop pictures in [`Images/`](Images/README.md). That page is the rule: 16:9, at least 1920×1080, a quiet top band and a quiet bottom band so the clock and the apps stay readable, and a lowercase hyphenated name such as `morning-mist.png`.
+
+```bash
+python3 Images/filter.py
+python3 Images/filter.py --sync-theme
+```
+
+The first command rewrites `Images/manifest.json` and `eldridge/views/manifest.js`. Frame reads the manifest. The second command also writes darkened copies into `eldridge/themes/frame/wallpapers/` for the launcher's light type, and refreshes `captions.txt`. Push the Frame theme again after that. The six pictures already in the folder are gradients drawn by `python3 Images/make_placeholders.py`, so the studies render before any other picture arrives. The script needs Pillow (`python3 -m pip install pillow`).
+
+### Deploy
+
+Run this yourself, from a computer on the same network as the television. Use the set's address where the command says `<TV_IP>`, and leave that address out of the repo.
+
+1. On the TV: Settings → Device Preferences → About → press OK on **Build** seven times → back → Developer options → **USB debugging** on. If you see Network or ADB debugging, turn that on too. Keep the TV on.
+2. On the computer, from this folder:
+
+```bash
+python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt
+export TV_HOST=<TV_IP>
+tools/venv/bin/python -I tools/tv.py --probe
+launcher/build-and-install.sh
+TV_HOST=<TV_IP> tools/theme.sh eldridge/themes/still
+```
+
+3. Approve "Allow USB debugging?" on the TV if it asks. Press Home. To try another look, push that theme the same way.
+4. When you are finished choosing, turn USB debugging and Network/ADB debugging off, revoke the USB debugging authorisations, and reboot. The launcher keeps working without debugging. The close-up checks are in [Questions people ask](#questions-people-ask).
+
+Ideas for a Gemini model, and which of them already have a stub: [docs/48-eldridge-ideas.md](docs/48-eldridge-ideas.md).
+
 [How it works](#how-it-works) · [Quick start](#quick-start) · [What you get](#what-you-get) ·
 [Supported TVs](#supported-tvs) · [Doing it by hand](#doing-it-by-hand) · [The launcher](#the-launcher) ·
 [Restoring](#restoring-your-tv) · [Firmware updates](#after-a-firmware-update) ·

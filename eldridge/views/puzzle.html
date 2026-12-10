@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Puzzle · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="puzzle" data-focus="prime">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas card-canvas">
+      <p class="kicker" id="kicker">Today</p>
+      <p class="question" id="question"></p>
+      <p class="aside" id="aside"></p>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="puzzles.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    var puzzle = Eldridge.puzzleFor(Eldridge.when());
+    if (puzzle) {
+      document.getElementById("kicker").textContent = "Today";
+      document.getElementById("question").textContent = puzzle.question;
+      document.getElementById("aside").textContent = "Question " + (puzzle.index + 1) + " of " + puzzle.count + "  ·  A new one each morning";
+    }
+  </script>
+</body>
+</html>

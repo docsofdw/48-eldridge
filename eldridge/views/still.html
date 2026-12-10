@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Still · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="still" data-focus="netflix">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas clock-canvas">
+      <div id="face" class="face"></div>
+      <p id="date" class="date"></p>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    Eldridge.onSecond(function (date) {
+      document.getElementById("face").innerHTML = Eldridge.analog(date);
+      document.getElementById("date").textContent = Eldridge.longDate(date);
+    });
+  </script>
+</body>
+</html>

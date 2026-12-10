@@ -1,0 +1,30 @@
+{
+  "dock_apps": [
+    "com.netflix.ninja",
+    "com.google.android.youtube.tv",
+    "com.amazon.amazonvideo.livingroom",
+    "com.disney.disneyplus",
+    "com.apple.atve.androidtv.appletv"
+  ],
+  "columns": 5,
+  "rows_below_dock": 0,
+  "fill_dock": false,
+  "show_greeting": false,
+  "dock_title": false,
+  "dock_band": false,
+  "dock_glass": true,
+  "dock_opacity": 40,
+  "ambient_glow": false,
+  "app_glow": false,
+  "glass_style": "rim",
+  "icon_only_buttons": false,
+  "focus_overshoot": false,
+  "reduced_motion": true,
+  "fade_rows": true,
+  "advanced_effects": false,
+  "background_color": "#1A1916",
+  "wallpaper": true,
+  "wallpaper_dim": 8,
+  "clock_glow": false,
+  "clock_format": "12"
+}

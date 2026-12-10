@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hour · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="hour" data-focus="youtube">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas hour-canvas">
+      <p class="hour-time"><span id="hm">7:42</span><span id="ap" class="ap">AM</span></p>
+      <div class="accent-line"></div>
+      <p id="date" class="eyebrow"></p>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    Eldridge.onSecond(function (date) {
+      var clock = Eldridge.clock12(date);
+      document.getElementById("hm").textContent = clock.h + ":" + clock.m;
+      document.getElementById("ap").textContent = clock.ap;
+      document.getElementById("date").textContent = Eldridge.longDate(date);
+    });
+  </script>
+</body>
+</html>
