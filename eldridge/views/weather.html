@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Weather · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="weather" data-focus="youtube">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas card-canvas">
+      <div class="weather-grid">
+        <p class="temp" id="temp">38°</p>
+        <div>
+          <div class="sun" aria-hidden="true"></div>
+          <p class="sample">Sample sky</p>
+          <p class="condition" id="condition"></p>
+          <p class="place" id="place"></p>
+          <p class="facts" id="facts"></p>
+          <p class="eyebrow" id="when"></p>
+        </div>
+      </div>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="weather.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    var sky = Eldridge.weather();
+    Eldridge.onSecond(function (date) {
+      var clock = Eldridge.clock12(date);
+      if (sky) {
+        document.getElementById("temp").textContent = sky.tempF + "°";
+        document.getElementById("condition").textContent = sky.condition;
+        document.getElementById("place").textContent = sky.place;
+        document.getElementById("facts").textContent = "Feels " + sky.feelsF + "°   ·   Wind " + sky.wind.toLowerCase() + "   ·   " + sky.lowF + "–" + sky.highF + "°";
+      }
+      document.getElementById("when").textContent = Eldridge.longDate(date) + "   ·   " + clock.h + ":" + clock.m + " " + clock.ap;
+    });
+  </script>
+</body>
+</html>

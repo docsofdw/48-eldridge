@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Tide · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="tide" data-focus="prime">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas sentence-canvas">
+      <p class="sample">Sample · one line</p>
+      <p class="sentence" id="line"></p>
+      <p class="eyebrow" id="when"></p>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="markets.js"></script>
+  <script src="weather.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    document.getElementById("line").textContent = Eldridge.tideLine();
+    Eldridge.onSecond(function (date) {
+      var clock = Eldridge.clock12(date);
+      document.getElementById("when").textContent = Eldridge.longDate(date) + "   ·   " + clock.h + ":" + clock.m + " " + clock.ap;
+    });
+  </script>
+</body>
+</html>

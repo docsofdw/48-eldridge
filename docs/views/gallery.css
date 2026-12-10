@@ -1,0 +1,84 @@
+@font-face {
+  font-family: "Outfit";
+  src: url("../../eldridge/views/fonts/outfit.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f3f0e8;
+  color: #1a1916;
+  font-family: "Outfit", "Helvetica Neue", "Segoe UI", sans-serif;
+}
+
+.page {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 64px 40px 96px;
+}
+
+.kicker {
+  margin: 0;
+  color: #3c6e73;
+  font-size: 14px;
+  letter-spacing: 0.38em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 12px 0 8px;
+  font-size: 64px;
+  font-weight: 320;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  max-width: 720px;
+  margin: 0 0 40px;
+  color: #5e5a53;
+  font-size: 20px;
+  line-height: 1.45;
+  font-weight: 360;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 28px;
+}
+
+article h2 {
+  margin: 14px 0 4px;
+  font-size: 28px;
+  font-weight: 420;
+}
+
+article p {
+  margin: 0;
+  color: #5e5a53;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+article code {
+  color: #3c6e73;
+  font-size: 14px;
+}
+
+a { color: inherit; text-decoration: none; }
+
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #e7e1d4;
+  border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+  h1 { font-size: 42px; }
+}

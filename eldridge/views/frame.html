@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Frame · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="frame" data-focus="netflix" data-overlay="ink">
+  <main class="stage">
+    <div id="photo" class="frame-photo"></div>
+    <div id="scrim" class="frame-scrim ink"></div>
+    <header id="chrome" class="chrome"></header>
+    <p id="time" class="frame-time"></p>
+    <div class="frame-meta">
+      <p id="title" class="frame-title"></p>
+      <p id="count" class="frame-count"></p>
+    </div>
+    <div class="meter"><span id="meter"></span></div>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="manifest.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    var ready = (Eldridge.manifest().ready || []).slice();
+    var index = 0;
+
+    function show(next) {
+      if (!ready.length) {
+        document.getElementById("title").textContent = "Drop a picture in Images";
+        document.getElementById("count").textContent = "0 / 0";
+        return;
+      }
+      index = (next + ready.length) % ready.length;
+      var item = ready[index];
+      var photo = document.getElementById("photo");
+      photo.style.backgroundImage = "url('../../Images/" + encodeURIComponent(item.file) + "')";
+      document.body.dataset.overlay = item.overlay || "ink";
+      document.getElementById("scrim").className = "frame-scrim " + (item.overlay || "ink");
+      document.getElementById("title").textContent = item.title;
+      document.getElementById("count").textContent = Eldridge.pad(index + 1) + "  /  " + Eldridge.pad(ready.length);
+    }
+
+    show(0);
+    Eldridge.onSecond(function (date) {
+      var clock = Eldridge.clock12(date);
+      document.getElementById("time").textContent = clock.h + ":" + clock.m;
+    });
+    if (!Eldridge.frozen() && ready.length > 1) {
+      window.setInterval(function () { show(index + 1); }, 20000);
+    }
+  </script>
+</body>
+</html>

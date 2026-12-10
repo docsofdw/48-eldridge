@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Ledger · 48 Eldridge</title>
+  <link rel="stylesheet" href="shared.css">
+</head>
+<body data-view="ledger" data-focus="apple">
+  <main class="stage">
+    <header id="chrome" class="chrome"></header>
+    <section class="canvas card-canvas">
+      <div class="ledger">
+        <p class="sample">Sample · not a quote</p>
+        <div id="rows"></div>
+      </div>
+    </section>
+    <footer id="dock" class="dock" role="list" aria-label="Apps"></footer>
+  </main>
+  <script src="markets.js"></script>
+  <script src="shared.js"></script>
+  <script>
+    Eldridge.mount();
+    var rows = Eldridge.quotes().map(function (quote) {
+      var direction = quote.change < 0 ? "down" : "up";
+      var color = quote.change < 0 ? "#8C624E" : "#2F6A62";
+      return '<article class="quote">'
+        + "<div><p class=\"who\">" + quote.name + "</p>"
+        + "<p class=\"meta\">" + quote.symbol + "  <span class=\"change " + direction + "\">" + Eldridge.percent(quote.change) + "</span></p></div>"
+        + "<p class=\"price\">" + Eldridge.money(quote.price) + "</p>"
+        + Eldridge.sparkline(quote.series, color)
+        + "</article>";
+    }).join("");
+    document.getElementById("rows").innerHTML = rows;
+  </script>
+</body>
+</html>
