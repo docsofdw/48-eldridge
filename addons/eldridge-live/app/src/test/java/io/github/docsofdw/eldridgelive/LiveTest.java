@@ -120,4 +120,11 @@ public class LiveTest {
         assertTrue(!Live.homeReading(t - 2 * 60_000L, t));
         assertTrue(!Live.homeReading(0L, t));
     }
+
+    @Test
+    public void theScreensaverAsksForTheFactAlone() {
+        assertTrue(Live.factsOnly("headline"));
+        assertTrue(!Live.factsOnly(null));
+        assertTrue(!Live.factsOnly("anything else"));
+    }
 }

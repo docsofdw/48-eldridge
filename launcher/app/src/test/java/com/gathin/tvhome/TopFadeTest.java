@@ -41,4 +41,11 @@ public class TopFadeTest {
     public void nothingBelowTheDockNothingToFade() {
         assertEquals(0f, TopFade.bottomHeight(0, false, 56f), 0f);
     }
+
+    @Test
+    public void belowItsFadeTheBottomIsErasedSolid() {
+        // 54 high with a 24 fade: the bottom 30, where the row under the dock peeks in, is gone completely.
+        assertEquals(30f, TopFade.bottomSolid(54f, 24f), 0f);
+        assertEquals(0f, TopFade.bottomSolid(20f, 24f), 0f);   // scrolled: only the fade is left, and it shrinks
+    }
 }

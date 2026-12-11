@@ -716,7 +716,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
                 singleRow, cfg.dockBandAll));
-        if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
+        // The row under the dock starts BOTTOM_ROOM_DP above the screen's edge: that room goes at rest, softly.
+        if (cfg.fadeRows) TopFade.attach(grid, 48 * density, (AppAdapter.BOTTOM_ROOM_DP + 18) * density, 16 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
             grid.setLayoutAnimation(new LayoutAnimationController(

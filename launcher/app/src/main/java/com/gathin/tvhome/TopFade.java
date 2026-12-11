@@ -23,20 +23,36 @@ import androidx.recyclerview.widget.RecyclerView;
 final class TopFade extends RecyclerView.ItemDecoration {
 
     private final float length;
+    /** At rest: how much of the grid's bottom is erased, and the top part of that which fades rather than going. */
+    private final float bottomLength, bottomFade;
     private final Paint paint = new Paint();
     private final Paint bottomPaint = new Paint();
+    private final Paint solidPaint = new Paint();
     private float shaderHeight = -1f;
     private float bottomShaderTop = -1f;
 
-    private TopFade(float length) {
+    private TopFade(float length, float bottomLength, float bottomFade) {
         this.length = length;
+        this.bottomLength = bottomLength;
+        this.bottomFade = bottomFade;
         paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         bottomPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        solidPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        solidPaint.setColor(0xFF000000);
     }
 
-    static void attach(RecyclerView grid, float length) {
+    /**
+     * {@code bottomLength}: the room under the dock where the next row peeks in, which goes at rest; its top
+     * {@code bottomFade} fades so the edge is soft.
+     */
+    static void attach(RecyclerView grid, float length, float bottomLength, float bottomFade) {
         grid.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        grid.addItemDecoration(new TopFade(length));
+        grid.addItemDecoration(new TopFade(length, bottomLength, bottomFade));
+    }
+
+    /** Of a bottom erase {@code height} tall, the part below its fade that is erased completely. */
+    static float bottomSolid(float height, float fade) {
+        return Math.max(0f, height - fade);
     }
 
     /** How tall the fade is after scrolling {@code scrolled} pixels: nothing at rest, then up to {@code length}. */
@@ -53,15 +69,18 @@ final class TopFade extends RecyclerView.ItemDecoration {
     public void onDrawOver(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         int scrolled = parent.computeVerticalScrollOffset();
         boolean rowsBelow = scrolled + parent.computeVerticalScrollExtent() < parent.computeVerticalScrollRange();
-        float bottom = bottomHeight(scrolled, rowsBelow, length);
+        float bottom = bottomHeight(scrolled, rowsBelow, bottomLength);
         if (bottom > 0f) {
+            float solid = bottomSolid(bottom, bottomFade);
             float top = parent.getHeight() - bottom;
+            float fadeEnd = parent.getHeight() - solid;
             if (top != bottomShaderTop) {
-                bottomPaint.setShader(new LinearGradient(0f, top, 0f, parent.getHeight(), 0x00000000, 0xFF000000,
+                bottomPaint.setShader(new LinearGradient(0f, top, 0f, fadeEnd, 0x00000000, 0xFF000000,
                         Shader.TileMode.CLAMP));
                 bottomShaderTop = top;
             }
-            c.drawRect(0f, top, parent.getWidth(), parent.getHeight(), bottomPaint);
+            if (fadeEnd > top) c.drawRect(0f, top, parent.getWidth(), fadeEnd, bottomPaint);
+            if (solid > 0f) c.drawRect(0f, fadeEnd, parent.getWidth(), parent.getHeight(), solidPaint);
         }
         float fade = height(scrolled, length);
         if (fade <= 0f) return;
