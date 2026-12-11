@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eldridge Live</string>
+    <string name="subtitle">Trains, alerts and the weather for the panel under the clock on Home</string>
+    <string name="on_home">On Home now</string>
+    <string name="settings">Stations</string>
+    <string name="nothing_yet">Nothing to show yet. Rows appear once the feeds come in.</string>
+    <!-- "Uptown D in 4 min", as the launcher's panel reads it. -->
+    <string name="countdown">%1$s in %2$d min</string>
+    <!-- "Grand St · B D — Uptown first" -->
+    <string name="station_row">%1$s · %2$s — %3$s</string>
+    <string name="first">%1$s first</string>
+    <string name="off">Off</string>
+    <string name="weather_on">Weather and rain warning — On</string>
+    <string name="weather_off">Weather and rain warning — Off</string>
+    <string name="refresh">Refresh now</string>
+    <string name="status">B D F M %1$s · J Z %2$s · Alerts %3$s · Weather %4$s</string>
+    <string name="not_yet">not yet</string>
+    <string name="failed">failed (%1$s)</string>
+    <string name="credits">Subway data: MTA. Weather: Open-Meteo.com (CC BY 4.0).</string>
+</resources>

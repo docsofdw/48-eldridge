@@ -1,0 +1,76 @@
+{
+ "latitude": 40.71,
+ "longitude": -74.01,
+ "utc_offset_seconds": 0,
+ "timezone": "GMT",
+ "current_units": {
+  "time": "unixtime",
+  "interval": "seconds",
+  "temperature_2m": "\u00b0F",
+  "weather_code": "wmo code",
+  "precipitation": "mm"
+ },
+ "current": {
+  "time": 1797009300,
+  "interval": 900,
+  "temperature_2m": 48.4,
+  "weather_code": 0,
+  "precipitation": 0.0
+ },
+ "minutely_15_units": {
+  "time": "unixtime",
+  "precipitation": "mm",
+  "snowfall": "cm"
+ },
+ "minutely_15": {
+  "time": [
+   1797009300,
+   1797010200,
+   1797011100,
+   1797012000,
+   1797012900,
+   1797013800,
+   1797014700,
+   1797015600
+  ],
+  "precipitation": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "snowfall": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "daily_units": {
+  "time": "unixtime",
+  "sunrise": "unixtime",
+  "sunset": "unixtime"
+ },
+ "daily": {
+  "time": [
+   1796965200,
+   1797051600
+  ],
+  "sunrise": [
+   1796991120,
+   1797077580
+  ],
+  "sunset": [
+   1797024540,
+   1797110940
+  ]
+ }
+}
