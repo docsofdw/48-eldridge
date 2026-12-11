@@ -33,6 +33,8 @@ final class Repo {
 
     private static final String PREFS = "live";
     private static final String WEATHER_ON = "weather";
+    private static final String FACT_ON = "fact";
+    private static final String DECK = "facts.tsv";
 
     private static Repo instance;
 
@@ -46,6 +48,7 @@ final class Repo {
     private final Map<String, List<Gtfs.Arrival>> trains = new HashMap<>();
     private List<Gtfs.Alert> alerts = Collections.emptyList();
     private Weather.Now weather;
+    private List<Facts.Fact> deck;
 
     private Repo(Context ctx) {
         app = ctx.getApplicationContext();
@@ -75,6 +78,35 @@ final class Repo {
         prefs.edit().putBoolean(WEATHER_ON, on).apply();
     }
 
+    boolean factOn() {
+        return prefs.getBoolean(FACT_ON, true);
+    }
+
+    void setFactOn(boolean on) {
+        prefs.edit().putBoolean(FACT_ON, on).apply();
+    }
+
+    /** The deck shipped in the APK, read once; empty if it cannot be read. */
+    synchronized List<Facts.Fact> deck() {
+        if (deck == null) {
+            try (java.io.InputStream in = app.getAssets().open(DECK)) {
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) bytes.write(buf, 0, n);
+                deck = Facts.parse(new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException e) {
+                deck = Collections.emptyList();
+            }
+        }
+        return deck;
+    }
+
+    /** Today's fact for the card's screen, or null when it is off. */
+    Facts.Pick fact(long nowMs) {
+        if (!factOn()) return null;
+        return Facts.pick(deck(), java.time.Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate());
+    }
+
     List<Stations.Station> stations() {
         Map<String, Integer> states = new HashMap<>();
         for (Stations.Station s : Stations.all()) states.put(s.id, state(s));
@@ -86,7 +118,9 @@ final class Repo {
     synchronized List<Panel.Row> rows(long nowMs) {
         List<Gtfs.Arrival> all = new ArrayList<>();
         for (List<Gtfs.Arrival> l : trains.values()) all.addAll(l);
-        return Live.rows(stations(), weatherOn(), all, alerts, weather, nowMs, ZoneId.systemDefault());
+        ZoneId zone = ZoneId.systemDefault();
+        Panel.Row fact = factOn() ? Facts.row(deck(), nowMs, zone) : null;
+        return Live.rows(stations(), weatherOn(), all, alerts, weather, fact, nowMs, zone);
     }
 
     synchronized Live.Feed status(String url) {

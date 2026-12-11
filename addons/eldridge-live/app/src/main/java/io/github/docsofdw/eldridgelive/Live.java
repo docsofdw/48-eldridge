@@ -79,10 +79,11 @@ final class Live {
         return out;
     }
 
-    /** Home's rows, soonest first as docs/modules.md asks. */
+    /** Home's rows, soonest first as docs/modules.md asks; {@code fact} is today's fact row, or null when it is off. */
     static List<Panel.Row> rows(List<Stations.Station> stations, boolean weatherOn, List<Gtfs.Arrival> trains,
-            List<Gtfs.Alert> alerts, Weather.Now weather, long nowMs, ZoneId zone) {
+            List<Gtfs.Alert> alerts, Weather.Now weather, Panel.Row fact, long nowMs, ZoneId zone) {
         List<Panel.Row> out = new ArrayList<>();
+        if (fact != null) out.add(fact);
         for (Stations.Station s : stations) {
             Panel.Row r = Panel.train(s, trains, alerts, nowMs);
             if (r != null) out.add(r);

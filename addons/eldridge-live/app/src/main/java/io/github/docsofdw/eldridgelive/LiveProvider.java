@@ -15,7 +15,9 @@ import android.net.Uri;
 public final class LiveProvider extends ContentProvider {
     static final String AUTHORITY = "io.github.docsofdw.eldridgelive.turns";
     static final Uri TURNS = Uri.parse("content://" + AUTHORITY + "/turns");
-    static final String[] COLUMNS = {"top_line", "word", "start_ms", "end_ms", "colour", "calendar", "turn_seconds"};
+    /** The seven columns of docs/modules.md, then the optional headline the launcher reads by name. */
+    static final String[] COLUMNS = {"top_line", "word", "start_ms", "end_ms", "colour", "calendar", "turn_seconds",
+            "headline"};
     /** The shortest turn the launcher allows: three stations and the weather go round in 40 seconds. */
     static final int TURN_SECONDS = 10;
 
@@ -36,7 +38,8 @@ public final class LiveProvider extends ContentProvider {
         Repo repo = Repo.get(ctx);
         MatrixCursor c = new MatrixCursor(COLUMNS);
         for (Panel.Row r : repo.rows(System.currentTimeMillis())) {
-            c.addRow(new Object[] {r.topLine, r.word, r.startMs, r.endMs, r.colour, r.source, TURN_SECONDS});
+            c.addRow(new Object[] {r.topLine, r.word, r.startMs, r.endMs, r.colour, r.source, TURN_SECONDS,
+                    r.headline.isEmpty() ? null : r.headline});
         }
         c.setNotificationUri(ctx.getContentResolver(), TURNS);
         repo.refresh(null);

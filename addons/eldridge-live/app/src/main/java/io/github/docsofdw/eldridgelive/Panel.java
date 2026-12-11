@@ -25,16 +25,28 @@ final class Panel {
         /** startMs + 1: the launcher shows "Live now" between start and end, and a train is never "live". */
         final long endMs;
         final int colour;
-        /** "subway" or "weather"; not shown. */
+        /** "subway", "weather" or "fact"; not shown. */
         final String source;
+        /** The big line in place of "word in N min" (docs/modules.md, the optional headline); empty for a countdown. */
+        final String headline;
 
         Row(String topLine, String word, long startMs, int colour, String source) {
+            this(topLine, word, startMs, startMs + 1, colour, source, "");
+        }
+
+        /** A row that is not a countdown: Home shows {@code headline} from {@code startMs} until {@code endMs}. */
+        Row(String topLine, String headline, long startMs, long endMs, int colour, String source) {
+            this(topLine, "", startMs, endMs, colour, source, headline);
+        }
+
+        private Row(String topLine, String word, long startMs, long endMs, int colour, String source, String headline) {
             this.topLine = topLine;
             this.word = word;
             this.startMs = startMs;
-            this.endMs = startMs + 1;
+            this.endMs = endMs;
             this.colour = colour;
             this.source = source;
+            this.headline = headline;
         }
     }
 

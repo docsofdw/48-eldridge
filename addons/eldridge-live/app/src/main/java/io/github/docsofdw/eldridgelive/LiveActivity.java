@@ -22,6 +22,7 @@ public final class LiveActivity extends Activity {
     private LinearLayout preview;
     private LinearLayout stations;
     private TextView weatherRow;
+    private TextView factRow;
     private TextView status;
     private Repo repo;
 
@@ -33,12 +34,18 @@ public final class LiveActivity extends Activity {
         preview = findViewById(R.id.preview);
         stations = findViewById(R.id.stations);
         weatherRow = findViewById(R.id.weather);
+        factRow = findViewById(R.id.fact);
         status = findViewById(R.id.status);
         weatherRow.setOnClickListener(v -> {
             repo.setWeatherOn(!repo.weatherOn());
             repo.changed();
             render();
             repo.refresh(this::render);
+        });
+        factRow.setOnClickListener(v -> {
+            repo.setFactOn(!repo.factOn());
+            repo.changed();
+            render();
         });
         findViewById(R.id.refresh).setOnClickListener(v -> repo.refresh(this::render));
         buildStations();
@@ -78,7 +85,16 @@ public final class LiveActivity extends Activity {
         }
         for (Panel.Row r : rows) {
             preview.addView(line(r.topLine.toUpperCase(Locale.US), R.style.Kicker));
-            preview.addView(line(getString(R.string.countdown, r.word, Panel.minutes(r.startMs, now)), R.style.Headline));
+            if (!r.headline.isEmpty()) {
+                preview.addView(line(r.headline, R.style.Headline));
+                Facts.Pick p = repo.fact(now);
+                if (p != null) {
+                    preview.addView(line(p.fact.text, R.style.Sub));
+                    preview.addView(line(getString(R.string.source, android.net.Uri.parse(p.fact.url).getHost()), R.style.Sub));
+                }
+            } else {
+                preview.addView(line(getString(R.string.countdown, r.word, Panel.minutes(r.startMs, now)), R.style.Headline));
+            }
         }
         for (int i = 0; i < stations.getChildCount(); i++) {
             TextView row = (TextView) stations.getChildAt(i);
@@ -89,6 +105,7 @@ public final class LiveActivity extends Activity {
             row.setText(getString(R.string.station_row, s.name, s.lines, how));
         }
         weatherRow.setText(repo.weatherOn() ? R.string.weather_on : R.string.weather_off);
+        factRow.setText(repo.factOn() ? R.string.fact_on : R.string.fact_off);
         status.setText(getString(R.string.status,
                 when(repo, Live.BDFM, now), when(repo, Live.JZ, now), when(repo, Live.ALERTS, now),
                 when(repo, Weather.url(Repo.LAT, Repo.LON), now)));
