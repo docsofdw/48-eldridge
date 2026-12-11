@@ -13,9 +13,9 @@
     <string name="off">Off</string>
     <string name="weather_on">Weather and rain warning — On</string>
     <string name="weather_off">Weather and rain warning — Off</string>
-    <string name="fact_on">Daily fact — On</string>
-    <string name="fact_off">Daily fact — Off</string>
-    <!-- Under today's fact on this screen: where it can be checked, "en.wikipedia.org". -->
+    <string name="fact_on">Facts — On</string>
+    <string name="fact_off">Facts — Off</string>
+    <!-- Under this minute's fact on this screen: where it can be checked, "en.wikipedia.org". -->
     <string name="source">Source: %1$s</string>
     <string name="refresh">Refresh now</string>
     <string name="status">B D F M %1$s · J Z %2$s · Alerts %3$s · Weather %4$s</string>

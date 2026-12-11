@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 
 final class WallpaperRotation {
     /** Playback orders persisted in config.json (wallpaper_order). */
@@ -77,9 +78,43 @@ final class WallpaperRotation {
         return images.get(0);
     }
 
+    /**
+     * Shuffle without repeats: a random picture of {@code images} that has not shown since they all last did, and
+     * never the one on screen. {@code seen} holds the names already shown and is updated here: when every picture
+     * has had its turn it starts again with the pick. Names outside {@code images} (another time of day's group)
+     * do not hold the round back.
+     */
+    static File pickFresh(List<File> images, Set<String> seen, String previous, Random random) {
+        if (images.isEmpty()) return null;
+        List<File> fresh = new ArrayList<>();
+        for (File image : images) {
+            if (!seen.contains(image.getName()) && !image.getName().equals(previous)) fresh.add(image);
+        }
+        if (fresh.isEmpty()) {
+            for (File image : images) seen.remove(image.getName());
+            fresh.addAll(images);
+            if (fresh.size() > 1) fresh.removeIf(image -> image.getName().equals(previous));
+        }
+        File next = fresh.get(random.nextInt(fresh.size()));
+        seen.add(next.getName());
+        return next;
+    }
+
     /** Picks the next picture for {@code order}; an unknown order keeps the historical shuffle. */
     static File pick(List<File> images, String previous, String order, Random random) {
         return ORDER_SEQUENTIAL.equals(order) ? next(images, previous) : pick(images, previous, random);
+    }
+
+    /**
+     * Back on Home, a picture that is due waits this long, so its decode, its upload to the GPU and its crossfade
+     * do not land on the first frames and the first key presses after the Home button. A rotation is minutes long;
+     * two more seconds do not show.
+     */
+    static final long SETTLE_MS = 2_000L;
+
+    /** How long Home waits before the rotation's step: none when nothing is on screen yet. */
+    static long startDelay(boolean pictureShown) {
+        return pictureShown ? SETTLE_MS : 0L;
     }
 
     static boolean due(long previous, long now, long interval) {

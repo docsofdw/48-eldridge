@@ -12,8 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -134,5 +136,67 @@ public class WallpaperRotationTest {
         String[] out = new String[files.size()];
         for (int i = 0; i < out.length; i++) out[i] = files.get(i).getName();
         return Arrays.asList(out);
+    }
+
+    private static List<File> four() {
+        return Arrays.asList(new File("01-a.jpg"), new File("02-b.jpg"), new File("03-c.jpg"), new File("04-d.jpg"));
+    }
+
+    @Test
+    public void shuffleShowsEveryPictureBeforeOneRepeats() {
+        List<File> images = four();
+        for (long seed = 0; seed < 50; seed++) {
+            Random random = new Random(seed);
+            Set<String> seen = new HashSet<>();
+            String previous = "";
+            Set<String> round = new HashSet<>();
+            for (int i = 0; i < 4; i++) {
+                File next = WallpaperRotation.pickFresh(images, seen, previous, random);
+                assertTrue("repeated " + next.getName() + " before all four showed", round.add(next.getName()));
+                previous = next.getName();
+            }
+        }
+    }
+
+    @Test
+    public void aNewRoundNeverOpensWithThePictureOnScreen() {
+        List<File> images = four();
+        for (long seed = 0; seed < 50; seed++) {
+            Random random = new Random(seed);
+            Set<String> seen = new HashSet<>();
+            String previous = "";
+            for (int i = 0; i < 12; i++) {
+                File next = WallpaperRotation.pickFresh(images, seen, previous, random);
+                assertNotEquals(previous, next.getName());
+                previous = next.getName();
+            }
+        }
+    }
+
+    @Test
+    public void picturesSeenOutsideTheGroupDoNotBlockIt() {
+        // The time of day changed: what showed this morning is in seen, the evening group is new.
+        Set<String> seen = new HashSet<>(Arrays.asList("01-a.jpg", "02-b.jpg", "x-morning.jpg"));
+        File next = WallpaperRotation.pickFresh(four(), seen, "02-b.jpg", new Random(1));
+        assertTrue(next.getName().equals("03-c.jpg") || next.getName().equals("04-d.jpg"));
+    }
+
+    @Test
+    public void oneOrNoPicture() {
+        assertNull(WallpaperRotation.pickFresh(Collections.emptyList(), new HashSet<>(), "", new Random(1)));
+        List<File> one = Collections.singletonList(new File("01-a.jpg"));
+        Set<String> seen = new HashSet<>();
+        assertEquals("01-a.jpg", WallpaperRotation.pickFresh(one, seen, "01-a.jpg", new Random(1)).getName());
+    }
+
+    @Test
+    public void backOnHomeThePictureChangesOnceHomeHasSettled() {
+        assertEquals(WallpaperRotation.SETTLE_MS, WallpaperRotation.startDelay(true));
+        assertTrue(WallpaperRotation.SETTLE_MS >= 1000);
+    }
+
+    @Test
+    public void withNothingOnScreenThePictureComesAtOnce() {
+        assertEquals(0L, WallpaperRotation.startDelay(false));
     }
 }

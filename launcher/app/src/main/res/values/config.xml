@@ -302,8 +302,9 @@
     <string name="greeting_name" translatable="false"></string>
     <!-- The greeting above the clock ("Good evening"). false hides it. Can also be set with "show_greeting" in a theme. -->
     <bool name="show_greeting">true</bool>
-    <!-- The date and the line between the clock and the date in the clock's full white instead of dimmed. Can also be
-         set with "header_white" in a theme. -->
+    <!-- The date and the line between the clock and the date in the clock's full white instead of dimmed, and a soft
+         shadow under the greeting, the clock, the date and the panel under the clock so they read over a bright
+         wallpaper. Can also be set with "header_white" in a theme. -->
     <bool name="header_white">false</bool>
     <!-- Optional VPN app the network pill opens (hold the pill for Wi-Fi settings), e.g. the package of the
          VPN you use. Empty: the pill opens Wi-Fi settings. The green VPN badge shows for any VPN either way;
@@ -433,7 +434,9 @@
          shrink to fit from 5 up (about 144dp at 5, 117dp at 6 on a 1080p TV). -->
     <integer name="columns">4</integer>
 
-    <!-- Basic motion is on; advanced effects are opt-in in the launcher's own Settings screen. -->
+    <!-- Basic motion is on; advanced effects are opt-in in the launcher's own Settings screen. They add the lifted
+         tile, the icon zoom, the app opening effect, and a crossfade between rotating wallpapers and between the turns
+         of the panel under the clock. -->
     <bool name="animations">true</bool>
     <bool name="advanced_effects">false</bool>
 
@@ -540,10 +543,16 @@
     <!-- The focus highlight glows in the focused app's colour on every tile, as the cinematic shelf does for the
          dock, without cinematic_home. Can also be set with "app_glow": true in a theme's config.json. -->
     <bool name="app_glow">false</bool>
-    <!-- The rows fade out as they scroll up under the clock, instead of being cut off at a hard line (TopFade).
+    <!-- The rows fade out as they scroll up under the clock, instead of being cut off at a hard line (TopFade), and at
+         rest the row peeking under the dock fades into the bottom edge of the screen instead of being cut by it.
          The grid then draws into a hardware layer, about 6 MB of graphics memory at 1080p, so it is off by default.
          Can also be set with "fade_rows": true in a theme's config.json. -->
     <bool name="fade_rows">false</bool>
+    <!-- A plain, technical Home: the clock (smaller, with a short date under it), the panel under the clock and its
+         counter in the TV's built-in monospace typeface ("01 / 03   next  Uptown B in 3 min" in place of the dots), the
+         Settings button without its glass until it has focus, and a flat focus on the tiles: the highlight alone, no
+         zoom or lift. Needs no font in the APK. Can also be set with "mono_home": true in a theme's config.json. -->
+    <bool name="mono_home">false</bool>
     <!-- Minutes Home may sit untouched before it shows the clock screensaver (ClockActivity); 0 turns it off.
          Unlike the system screensaver this never starts over live TV or an app, which matters on TVs whose
          Live TV window does not keep the screen on (CVTE): there the system screensaver would start in the

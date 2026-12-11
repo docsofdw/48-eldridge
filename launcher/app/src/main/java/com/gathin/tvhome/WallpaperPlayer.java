@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -48,6 +49,16 @@ final class WallpaperPlayer {
     private final int dimColor;
     /** The picture on screen, released once the next one has been drawn. */
     private Bitmap current;
+    /**
+     * advanced_effects: a new picture of the rotation fades in over the old one (CROSSFADE_MS) instead of cutting.
+     * The second view exists only from the first change on, and holds a picture only while it fades.
+     */
+    private final boolean crossfade;
+    private static final long CROSSFADE_MS = 900;
+    private ImageView fadeView;
+    private Runnable fadeEnd;
+    /** shuffle: the pictures shown since the collection last went round, so none repeats before all have shown. */
+    private final Set<String> seen;
     private boolean active;
     private boolean closed;
     private boolean loading;
@@ -73,6 +84,7 @@ final class WallpaperPlayer {
         // The dim is painted into the picture (decode), so no full-screen shade layer is drawn on every frame.
         dimColor = config.wallpaperDim > 0 ? (config.wallpaperDim * 255 / 100) << 24 : 0;
         order = config.wallpaperOrder;
+        crossfade = config.animations && config.advancedEffects && !config.reducedMotion;
         preferences = context.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE);
         moods = config.wallpaperMoods;
         latitude = moods.isEmpty() ? "" : context.getString(R.string.latitude);
@@ -82,8 +94,9 @@ final class WallpaperPlayer {
         String collection = collectionKey(files);
         if (!collection.equals(preferences.getString("collection", ""))) {
             preferences.edit().putString("collection", collection)
-                    .remove("image").remove("changed").apply();
+                    .remove("image").remove("changed").remove("seen").apply();
         }
+        seen = new HashSet<>(preferences.getStringSet("seen", Collections.emptySet()));
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         width = metrics.widthPixels;
         height = metrics.heightPixels;
@@ -109,11 +122,11 @@ final class WallpaperPlayer {
         String previous = preferences.getString("image", "");
         List<File> playable = playable();
         File first = WallpaperRotation.find(playable, previous);
-        if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
+        if (first == null) first = next(playable, previous);
         while (first != null) {
             Bitmap bitmap = decode(first);
             if (bitmap != null) {
-                show(bitmap);
+                show(bitmap, false);
                 // The picture covers the whole screen: the root's plain colour under it is overdraw.
                 root.setBackground(null);
                 displayed = first.getName();
@@ -126,21 +139,36 @@ final class WallpaperPlayer {
             }
             files.remove(first);   // unreadable or over 4K: try another, or keep the plain colour
             playable = playable();
-            first = WallpaperRotation.pick(playable, previous, order, random);
+            first = next(playable, previous);
         }
     }
 
+    /** The next picture: in order, or shuffled with no repeat until every picture of the group has shown. */
+    private File next(List<File> playable, String previous) {
+        if (!WallpaperRotation.ORDER_SHUFFLE.equals(order)) return WallpaperRotation.pick(playable, previous, order, random);
+        File picked = WallpaperRotation.pickFresh(playable, seen, previous, random);
+        preferences.edit().putStringSet("seen", new HashSet<>(seen)).apply();
+        return picked;
+    }
+
+    private final Runnable settledUpdate = this::update;
+
     void start() {
         active = true;
-        update();
+        root.removeCallbacks(settledUpdate);
+        long delay = WallpaperRotation.startDelay(current != null);
+        if (delay == 0) update();
+        else root.postDelayed(settledUpdate, delay);
     }
 
     void stop() {
         active = false;
+        root.removeCallbacks(settledUpdate);
     }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
     void releaseForMemoryPressure() {
+        finishFade();
         if (current == null) return;
         image.setImageDrawable(null);
         // The renderer may still have a queued frame that references this hardware bitmap. Drop our references and
@@ -175,7 +203,7 @@ final class WallpaperPlayer {
         File selected = WallpaperRotation.find(playable, previous);
         long changed = preferences.getLong("changed", 0);
         if (selected == null || WallpaperRotation.due(changed, System.currentTimeMillis(), interval)) {
-            selected = WallpaperRotation.pick(playable, previous, order, random);
+            selected = next(playable, previous);
         }
         if (selected == null || selected.getName().equals(displayed)) return;
         File next = selected;
@@ -194,7 +222,7 @@ final class WallpaperPlayer {
                     update();
                     return;
                 }
-                show(bitmap);
+                show(bitmap, crossfade && current != null);
                 displayed = next.getName();
                 showCaption(true);
                 if (!displayed.equals(previous) || changed == 0) {
@@ -284,13 +312,49 @@ final class WallpaperPlayer {
     }
 
     /** Puts a picture on screen and releases the previous one after a frame has drawn the new one. */
-    private void show(Bitmap bitmap) {
+    private void show(Bitmap bitmap, boolean fade) {
+        finishFade();
         Bitmap old = current;
         current = bitmap;
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
-        image.setImageBitmap(bitmap);
-        if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+        if (!fade || old == null || old == bitmap) {
+            image.setImageBitmap(bitmap);
+            if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+            return;
+        }
+        if (fadeView == null) {
+            fadeView = new ImageView(root.getContext());
+            fadeView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            fadeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            root.addView(fadeView, root.indexOfChild(image) + 1, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        fadeView.setImageBitmap(bitmap);
+        fadeView.setAlpha(0f);
+        fadeView.setVisibility(View.VISIBLE);
+        Runnable end = new Runnable() {
+            @Override
+            public void run() {
+                if (fadeEnd != this) return;
+                fadeEnd = null;
+                // The new picture moves under, the fading view lets go of it, and the old one is freed a frame later.
+                image.setImageBitmap(bitmap);
+                fadeView.setImageDrawable(null);
+                fadeView.setVisibility(View.GONE);
+                image.postDelayed(old::recycle, 500);
+            }
+        };
+        fadeEnd = end;
+        fadeView.animate().alpha(1f).setDuration(CROSSFADE_MS).withEndAction(end).start();
+    }
+
+    /** A fade still running ends at once: the new picture in place, the old one let go. */
+    private void finishFade() {
+        Runnable end = fadeEnd;
+        if (end == null) return;
+        fadeView.animate().cancel();
+        end.run();
     }
 
     private Bitmap decode(File file) {

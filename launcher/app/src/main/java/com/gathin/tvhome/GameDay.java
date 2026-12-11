@@ -161,6 +161,16 @@ final class GameDay {
         return s >= 10 && s <= 120 ? s : TURN_DEFAULT;
     }
 
+    /**
+     * mono_home's line under the panel in place of the dots: "01 / 03   next  Uptown B in 3 min". Empty for a single
+     * turn; without {@code next} the counter stands alone.
+     */
+    static String counter(int on, int count, String next) {
+        if (count < 2) return "";
+        String c = String.format(java.util.Locale.US, "%02d / %02d", on + 1, count);
+        return next == null || next.isEmpty() ? c : c + "   next  " + next;
+    }
+
     /** One turn in the rotation: a game from the add-on, or the theme's F1 weekend ({@link #f1}). */
     static final class Turn {
         final String topLine;
