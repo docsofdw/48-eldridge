@@ -110,6 +110,21 @@ public class GameDayTest {
         assertEquals(45, GameDay.turnSeconds(rows));
     }
 
+    @Test public void aRowsHeadlineIsCarriedAndTrimmed() {
+        List<GameDay.Turn> t = GameDay.fromRows(Arrays.asList(
+                new Object[] {"LAW · 1878", "", 1000L, 5000L, 0, "fact", 10, "  Boss Tweed died in the Ludlow Street Jail "},
+                new Object[] {"Blank", "Kickoff", 1000L, 5000L, 0, "x", 10, "   "},
+                new Object[] {"Seven columns", "Kickoff", 1000L, 5000L, 0, "x", 10}));
+        assertEquals(3, t.size());
+        assertEquals("Boss Tweed died in the Ludlow Street Jail", t.get(0).headline);
+        assertEquals("", t.get(1).headline);
+        assertEquals("", t.get(2).headline);
+    }
+
+    @Test public void aGameHasNoHeadline() {
+        assertEquals("", game("Tonight", HOUR, 3 * HOUR).headline);
+    }
+
     @Test public void turnSecondsOutOfRangeBecomesThirty() {
         assertEquals(30, GameDay.turnSeconds(Collections.singletonList(new Object[] {"a", "b", 1L, 2L, 0, "c", 500})));
         assertEquals(30, GameDay.turnSeconds(Collections.singletonList(new Object[] {"a", "b", 1L, 2L, 0, "c", 3})));

@@ -144,6 +144,11 @@ the `game_day` key (`config.xml` or a theme); there is no card prompt for it.
    | `calendar` | text | Where the row came from; not shown. |
    | `turn_seconds` | integer | Seconds per turn, 10 to 120; anything else means 30. Read from the first row. |
 
+   A row can also carry an optional `headline` (text) for a turn that is not a countdown, such as a fact or a
+   note: Home shows it as the big line in place of the word and countdown, and in place of "Live now". It is one
+   line, so keep it to about 44 characters. The launcher looks it up by name, not in the projection above, so
+   answer it beside the seven columns; a provider that answers only the projection never sends one.
+
    An empty cursor hides the panel. Keep it to what Home shows anyway: the provider is exported without a
    permission, so it must hold no links, accounts or other private data.
 3. Call `notifyChange` on that URI when the rows change. The launcher queries when Home comes back, when Home is
