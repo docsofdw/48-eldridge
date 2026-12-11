@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon: the banner's bar and headline, square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FF10141C" android:pathData="M0,0h48v48h-48z" />
+    <path android:fillColor="#FFFF6319" android:pathData="M9,14h3v8h-3z" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M16,16h18v4h-18z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M9,27h30v7h-30z" />
+</vector>

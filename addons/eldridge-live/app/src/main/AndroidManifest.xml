@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Only to fetch the MTA's subway feeds and Open-Meteo's forecast when Home asks; nothing else goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@drawable/icon"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:theme="@style/Screen">
+
+        <activity
+            android:name=".LiveActivity"
+            android:exported="true"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Clean Your TV module card (docs/specs/card.md): the tile reads "Eldridge Live" once the owner says Show. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.gathin.tvhome.category.DOCK_CARD" />
+            </intent-filter>
+            <meta-data android:name="com.gathin.tvhome.card" android:resource="@xml/module_card" />
+        </activity>
+
+        <!-- Clean Your TV launcher, game_day (docs/modules.md): where Home reads the rows under the clock. -->
+        <meta-data android:name="com.gathin.tvhome.games" android:value="io.github.docsofdw.eldridgelive.turns" />
+
+        <!-- Read-only and holding nothing private: what Home shows anyway. -->
+        <provider
+            android:name=".LiveProvider"
+            android:authorities="io.github.docsofdw.eldridgelive.turns"
+            android:exported="true" />
+    </application>
+</manifest>
