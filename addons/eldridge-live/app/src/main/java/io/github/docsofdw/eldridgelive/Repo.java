@@ -34,6 +34,9 @@ final class Repo {
     private static final String PREFS = "live";
     private static final String WEATHER_ON = "weather";
     private static final String FACT_ON = "fact";
+    /** The day (epoch day) and the minute Home first read the panel on it: the day's on-this-day facts start there. */
+    private static final String FACT_DAY = "fact_day";
+    private static final String FACT_FIRST = "fact_first";
     private static final String DECK = "facts.tsv";
 
     private static Repo instance;
@@ -101,10 +104,22 @@ final class Repo {
         return deck;
     }
 
-    /** Today's fact for the card's screen, or null when it is off. */
+    /** This minute's fact for the card's screen, or null when it is off. */
     Facts.Pick fact(long nowMs) {
         if (!factOn()) return null;
-        return Facts.pick(deck(), java.time.Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalDate());
+        java.time.ZonedDateTime now = java.time.Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault());
+        return Facts.at(deck(), now.toLocalDate(), now.getHour() * 60 + now.getMinute(), firstMinute(now));
+    }
+
+    /** The minute of the day the panel was first read today, written once a day. */
+    private int firstMinute(java.time.ZonedDateTime now) {
+        long day = now.toLocalDate().toEpochDay();
+        int minute = now.getHour() * 60 + now.getMinute();
+        if (prefs.getLong(FACT_DAY, -1) != day) {
+            prefs.edit().putLong(FACT_DAY, day).putInt(FACT_FIRST, minute).apply();
+            return minute;
+        }
+        return prefs.getInt(FACT_FIRST, 0);
     }
 
     List<Stations.Station> stations() {
@@ -119,7 +134,8 @@ final class Repo {
         List<Gtfs.Arrival> all = new ArrayList<>();
         for (List<Gtfs.Arrival> l : trains.values()) all.addAll(l);
         ZoneId zone = ZoneId.systemDefault();
-        Panel.Row fact = factOn() ? Facts.row(deck(), nowMs, zone) : null;
+        Panel.Row fact = factOn()
+                ? Facts.row(deck(), nowMs, zone, firstMinute(java.time.Instant.ofEpochMilli(nowMs).atZone(zone))) : null;
         return Live.rows(stations(), weatherOn(), all, alerts, weather, fact, nowMs, zone);
     }
 

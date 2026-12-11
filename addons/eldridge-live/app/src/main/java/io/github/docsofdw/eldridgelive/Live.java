@@ -79,6 +79,21 @@ final class Live {
         return out;
     }
 
+    /** The fact changes on the minute; the tick that tells Home lands this long after, clear of the boundary. */
+    static final long TICK_LATE_MS = 300L;
+    /** Home re-reads on every tick, so a quiet spell longer than this means it is off screen and the tick stops. */
+    static final long HOME_QUIET_MS = 90_000L;
+
+    /** Milliseconds from {@code nowMs} to just after the next minute starts. */
+    static long untilNextMinute(long nowMs) {
+        return 60_000L - Math.floorMod(nowMs, 60_000L) + TICK_LATE_MS;
+    }
+
+    /** Whether Home read the panel recently enough that it is still on screen and listening. */
+    static boolean homeReading(long lastReadMs, long nowMs) {
+        return lastReadMs > 0 && nowMs - lastReadMs < HOME_QUIET_MS;
+    }
+
     /** Home's rows, soonest first as docs/modules.md asks; {@code fact} is today's fact row, or null when it is off. */
     static List<Panel.Row> rows(List<Stations.Station> stations, boolean weatherOn, List<Gtfs.Arrival> trains,
             List<Gtfs.Alert> alerts, Weather.Now weather, Panel.Row fact, long nowMs, ZoneId zone) {

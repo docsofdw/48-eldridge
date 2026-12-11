@@ -17,7 +17,7 @@ import java.util.Set;
 
 import org.junit.Test;
 
-/** The daily pick over a small synthetic deck: on-this-day first, otherwise the four tags in turn. */
+/** A fact a minute over a small synthetic deck: today's on-this-day facts first, then the four tags in turn. */
 public class FactsTest {
     private static final ZoneId NYC = ZoneId.of("America/New_York");
     private static final String HEADER = "tag\tdate\tyear\twhere\theadline\ttext\turl\n";
@@ -59,60 +59,82 @@ public class FactsTest {
         assertEquals("Ludlow St", FACTS.get(5).where);
     }
 
-    @Test public void aFactFromThisDayComesFirst() {
-        Facts.Pick p = Facts.pick(FACTS, LocalDate.of(2027, 4, 12));
-        assertTrue(p.onThisDay);
-        assertEquals("04-12", p.fact.date);
+    /** Home first read on 12 April at 8:00; the deck has two facts from 12 April. */
+    private static final int EIGHT = 8 * 60;
+
+    @Test public void todaysFactsFromThisDayComeFirstFromHomesFirstRead() {
+        LocalDate day = LocalDate.of(2027, 4, 12);
+        Facts.Pick first = Facts.at(FACTS, day, EIGHT, EIGHT);
+        Facts.Pick second = Facts.at(FACTS, day, EIGHT + 1, EIGHT);
+        assertTrue(first.onThisDay);
+        assertTrue(second.onThisDay);
+        assertNotEquals(first.fact.headline, second.fact.headline);
+        assertEquals("04-12", first.fact.date);
+        assertEquals("04-12", second.fact.date);
     }
 
-    @Test public void twoFactsFromTheSameDayTakeTurnsByYear() {
-        Facts.Pick a = Facts.pick(FACTS, LocalDate.of(2027, 4, 12));
-        Facts.Pick b = Facts.pick(FACTS, LocalDate.of(2028, 4, 12));
+    @Test public void twoFactsFromTheSameDayTakeTheLeadByYear() {
+        Facts.Pick a = Facts.at(FACTS, LocalDate.of(2027, 4, 12), EIGHT, EIGHT);
+        Facts.Pick b = Facts.at(FACTS, LocalDate.of(2028, 4, 12), EIGHT, EIGHT);
         assertNotEquals(a.fact.headline, b.fact.headline);
     }
 
-    @Test public void otherDaysTakeTheFourTagsInTurn() {
+    @Test public void afterThemTheMinutesTakeTheFourTagsInTurn() {
         LocalDate day = LocalDate.of(2027, 1, 1);
         for (int start = 0; start < 8; start++) {
             Set<String> tags = new HashSet<>();
             for (int i = 0; i < 4; i++) {
-                Facts.Pick p = Facts.pick(FACTS, day.plusDays(start + i));
+                Facts.Pick p = Facts.at(FACTS, day, EIGHT + start + i, EIGHT);
                 assertTrue(!p.onThisDay);
                 tags.add(p.fact.tag);
             }
-            assertEquals("any four days in a row hold every tag", 4, tags.size());
+            assertEquals("any four minutes in a row hold every tag", 4, tags.size());
         }
+    }
+
+    @Test public void theNextMinuteBringsAnotherFact() {
+        LocalDate day = LocalDate.of(2027, 6, 3);
+        for (int m = 0; m < 1439; m++) {
+            assertNotEquals(Facts.at(FACTS, day, m, 0).fact.headline, Facts.at(FACTS, day, m + 1, 0).fact.headline);
+        }
+    }
+
+    @Test public void theRotationRunsOnAcrossMidnight() {
+        Facts.Pick lastOfDay = Facts.at(FACTS, LocalDate.of(2027, 6, 3), 1439, 0);
+        Facts.Pick firstOfNext = Facts.at(FACTS, LocalDate.of(2027, 6, 4), 0, 0);
+        assertNotEquals(lastOfDay.fact.tag, firstOfNext.fact.tag);
     }
 
     @Test public void everyFactOfATagShowsBeforeOneRepeats() {
         LocalDate day = LocalDate.of(2027, 1, 1);
         List<String> crime = new ArrayList<>();
-        for (int i = 0; crime.size() < 4; i++) {
-            Facts.Pick p = Facts.pick(FACTS, day.plusDays(i));
+        for (int m = EIGHT; crime.size() < 4; m++) {
+            Facts.Pick p = Facts.at(FACTS, day, m, EIGHT);
             if (p.fact.tag.equals("crime")) crime.add(p.fact.headline);
         }
         assertEquals(3, new HashSet<>(crime.subList(0, 3)).size());
         assertEquals(crime.get(0), crime.get(3));
     }
 
-    @Test public void theSameDayAlwaysGivesTheSameFact() {
+    @Test public void theSameMinuteAlwaysGivesTheSameFact() {
         LocalDate day = LocalDate.of(2027, 6, 3);
-        assertEquals(Facts.pick(FACTS, day).fact.headline, Facts.pick(Facts.parse(DECK), day).fact.headline);
+        assertEquals(Facts.at(FACTS, day, 600, EIGHT).fact.headline,
+                Facts.at(Facts.parse(DECK), day, 600, EIGHT).fact.headline);
     }
 
-    @Test public void aTagWithNoFactsHandsItsDayToAnother() {
+    @Test public void aTagWithNoFactsHandsItsMinuteToAnother() {
         List<Facts.Fact> deck = without("money");
         LocalDate day = LocalDate.of(2027, 1, 1);
         for (int i = 0; i < 8; i++) {
-            Facts.Pick p = Facts.pick(deck, day.plusDays(i));
+            Facts.Pick p = Facts.at(deck, day, EIGHT + i, EIGHT);
             assertNotNull(p);
             assertNotEquals("money", p.fact.tag);
         }
     }
 
     @Test public void anEmptyDeckGivesNothing() {
-        assertNull(Facts.pick(Collections.emptyList(), LocalDate.of(2027, 4, 12)));
-        assertNull(Facts.row(Collections.emptyList(), 0L, NYC));
+        assertNull(Facts.at(Collections.emptyList(), LocalDate.of(2027, 4, 12), EIGHT, EIGHT));
+        assertNull(Facts.row(Collections.emptyList(), 0L, NYC, 0));
     }
 
     @Test public void theTopLineGivesTheTagTheYearAndThePlace() {
@@ -123,20 +145,24 @@ public class FactsTest {
         assertEquals("Crime", Facts.topLine(new Facts.Pick(FACTS.get(1), false)));
     }
 
-    @Test public void theRowRunsFromThisMidnightToTheNextAndCarriesTheHeadline() {
-        ZonedDateTime afternoon = ZonedDateTime.of(2027, 4, 12, 15, 0, 0, 0, NYC);
-        Panel.Row r = Facts.row(FACTS, afternoon.toInstant().toEpochMilli(), NYC);
+    @Test public void theRowLastsTheDayAndCarriesThisMinutesFact() {
+        ZonedDateTime eight = ZonedDateTime.of(2027, 4, 12, 8, 0, 20, 0, NYC);
+        Panel.Row r = Facts.row(FACTS, eight.toInstant().toEpochMilli(), NYC, EIGHT);
         assertEquals(ZonedDateTime.of(2027, 4, 12, 0, 0, 0, 0, NYC).toInstant().toEpochMilli(), r.startMs);
         assertEquals(ZonedDateTime.of(2027, 4, 13, 0, 0, 0, 0, NYC).toInstant().toEpochMilli(), r.endMs);
-        assertTrue(r.headline.equals("Boss Tweed died in the Ludlow Street Jail") || r.headline.equals("Law on the same day"));
+        assertEquals(Facts.at(FACTS, LocalDate.of(2027, 4, 12), EIGHT, EIGHT).fact.headline, r.headline);
         assertTrue(r.topLine.startsWith("Law · On this day, "));
         assertEquals("", r.word);
         assertEquals("fact", r.source);
+
+        Panel.Row later = Facts.row(FACTS, eight.plusMinutes(5).toInstant().toEpochMilli(), NYC, EIGHT);
+        assertEquals(r.startMs, later.startMs);
+        assertNotEquals(r.headline, later.headline);
     }
 
     @Test public void aDayWithAClockChangeStillEndsAtTheNextMidnight() {
         ZonedDateTime spring = ZonedDateTime.of(2027, 3, 14, 12, 0, 0, 0, NYC); // 23 hours long
-        Panel.Row r = Facts.row(FACTS, spring.toInstant().toEpochMilli(), NYC);
+        Panel.Row r = Facts.row(FACTS, spring.toInstant().toEpochMilli(), NYC, 0);
         assertEquals(23 * 3_600_000L, r.endMs - r.startMs);
     }
 }

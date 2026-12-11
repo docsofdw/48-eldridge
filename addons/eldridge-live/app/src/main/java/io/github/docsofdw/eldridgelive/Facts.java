@@ -11,10 +11,11 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The daily fact: one a day from the deck in assets/facts.tsv, with no network. A fact from this day in history
- * comes first; otherwise the days take the four tags in turn (crime, money, law, the block), so any four days in
- * a row hold all four, and each tag shows every one of its facts before one repeats. The pick depends only on the
- * date, so it is the same all day and after a restart, and nothing is stored.
+ * The facts on Home: a new one each minute from the deck in assets/facts.tsv, with no network. Each day starts,
+ * from the first minute Home reads the panel, with the facts from this day in history; after them the minutes take
+ * the four tags in turn (crime, money, law, the block), so any four minutes in a row hold all four, and each tag
+ * shows every one of its facts before one repeats. The fact depends only on the day and the minute (and, for the
+ * first ones, the minute Home first read that day), so it is the same after a restart.
  */
 final class Facts {
     static final String[] TAGS = {"crime", "money", "law", "block"};
@@ -84,26 +85,33 @@ final class Facts {
         return out;
     }
 
-    /** Today's fact, or null for an empty deck. */
-    static Pick pick(List<Fact> deck, LocalDate day) {
+    /**
+     * The fact for {@code minute} (0 to 1439) of {@code day}, or null for an empty deck. {@code firstMinute} is when
+     * Home first read the panel that day: the facts from this day in history take the minutes from there, a different
+     * one leading each year, so the first fact of the day is one of them.
+     */
+    static Pick at(List<Fact> deck, LocalDate day, int minute, int firstMinute) {
         if (deck.isEmpty()) return null;
         String today = String.format(Locale.US, "%02d-%02d", day.getMonthValue(), day.getDayOfMonth());
         List<Fact> thisDay = new ArrayList<>();
         for (Fact f : deck) if (f.date.equals(today)) thisDay.add(f);
-        if (!thisDay.isEmpty()) {
-            // More than one fact for this date: a different one each year.
-            return new Pick(shuffled(thisDay).get(Math.floorMod(day.getYear(), thisDay.size())), true);
+        int since = minute - firstMinute;
+        if (since >= 0 && since < thisDay.size()) {
+            List<Fact> order = shuffled(thisDay);
+            return new Pick(order.get(Math.floorMod(day.getYear() + since, order.size())), true);
         }
-        long epochDay = day.toEpochDay();
-        int slot = (int) Math.floorMod(epochDay, TAGS.length);
-        long round = Math.floorDiv(epochDay, TAGS.length);
+        // One stream across days: a day is 1440 minutes, a multiple of the four tags, so the tags keep their turn.
+        long position = day.toEpochDay() * 1440 + minute;
+        int slot = (int) Math.floorMod(position, TAGS.length);
+        long round = Math.floorDiv(position, TAGS.length);
         for (int i = 0; i < TAGS.length; i++) {
-            // A tag with no facts hands its day to the next one.
+            // A tag with no facts hands its minute to the next one.
             String tag = TAGS[(slot + i) % TAGS.length];
             List<Fact> ofTag = new ArrayList<>();
             for (Fact f : deck) if (f.tag.equals(tag)) ofTag.add(f);
             if (ofTag.isEmpty()) continue;
-            return new Pick(shuffled(ofTag).get((int) Math.floorMod(round, ofTag.size())), false);
+            Fact f = shuffled(ofTag).get((int) Math.floorMod(round, ofTag.size()));
+            return new Pick(f, f.date.equals(today));
         }
         return null;
     }
@@ -121,10 +129,14 @@ final class Facts {
         return s.toString();
     }
 
-    /** Home's row for today, from this midnight to the next in {@code zone}; null for an empty deck. */
-    static Panel.Row row(List<Fact> deck, long nowMs, ZoneId zone) {
-        LocalDate day = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate();
-        Pick p = pick(deck, day);
+    /**
+     * Home's fact row: this minute's fact, for a row that runs from this midnight to the next in {@code zone}, so the
+     * launcher keeps the turn while the add-on swaps its text each minute (LiveProvider); null for an empty deck.
+     */
+    static Panel.Row row(List<Fact> deck, long nowMs, ZoneId zone, int firstMinute) {
+        ZonedDateTime now = java.time.Instant.ofEpochMilli(nowMs).atZone(zone);
+        LocalDate day = now.toLocalDate();
+        Pick p = at(deck, day, now.getHour() * 60 + now.getMinute(), firstMinute);
         if (p == null) return null;
         ZonedDateTime start = day.atStartOfDay(zone);
         ZonedDateTime end = day.plusDays(1).atStartOfDay(zone);

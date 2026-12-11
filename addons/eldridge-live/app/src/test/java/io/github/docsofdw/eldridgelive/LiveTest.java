@@ -103,4 +103,21 @@ public class LiveTest {
         assertEquals("Uptown F", rows.get(1).word);
         assertEquals("", rows.get(1).headline);
     }
+
+    @Test
+    public void theFactTickLandsJustAfterTheNextMinute() {
+        long minute = 60_000L;
+        long t = 1_797_019_440_000L; // on a minute
+        assertEquals(minute + Live.TICK_LATE_MS, Live.untilNextMinute(t));
+        assertEquals(1_000L + Live.TICK_LATE_MS, Live.untilNextMinute(t + 59_000L));
+        assertEquals(minute + Live.TICK_LATE_MS - 1, Live.untilNextMinute(t + 1));
+    }
+
+    @Test
+    public void theTickStopsOnceHomeStopsReading() {
+        long t = 1_797_019_440_000L;
+        assertTrue(Live.homeReading(t - 61_000L, t));
+        assertTrue(!Live.homeReading(t - 2 * 60_000L, t));
+        assertTrue(!Live.homeReading(0L, t));
+    }
 }

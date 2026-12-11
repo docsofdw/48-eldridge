@@ -6,6 +6,8 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * The rows for the Clean Your TV launcher's panel under the clock (docs/modules.md, the game_day key). Read-only
@@ -23,6 +25,25 @@ public final class LiveProvider extends ContentProvider {
 
     static void changed(Context ctx) {
         ctx.getContentResolver().notifyChange(TURNS, null);
+    }
+
+    /*
+     * The fact changes every minute, but Home only reads when it comes back, when a row ends or when told. So on
+     * each minute, while Home is still reading, the provider tells it; Home reads, which sets the next tick. Once
+     * Home goes off screen it stops reading, and the tick stops with it: nothing runs while Home is away.
+     */
+    private static final Handler TICK = new Handler(Looper.getMainLooper());
+    private static long lastRead;
+    private static boolean ticking;
+
+    private static void tickAfterRead(Context app) {
+        lastRead = System.currentTimeMillis();
+        if (ticking) return;
+        ticking = true;
+        TICK.postDelayed(() -> {
+            ticking = false;
+            if (Live.homeReading(lastRead, System.currentTimeMillis())) changed(app);
+        }, Live.untilNextMinute(lastRead));
     }
 
     @Override
@@ -43,6 +64,8 @@ public final class LiveProvider extends ContentProvider {
         }
         c.setNotificationUri(ctx.getContentResolver(), TURNS);
         repo.refresh(null);
+        Context app = ctx.getApplicationContext();
+        TICK.post(() -> tickAfterRead(app));
         return c;
     }
 
