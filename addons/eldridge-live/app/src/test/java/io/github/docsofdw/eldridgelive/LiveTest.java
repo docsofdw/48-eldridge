@@ -77,14 +77,30 @@ public class LiveTest {
         w.sunsetMs = new long[] {NOW + 4 * 3_600_000L};
         List<Stations.Station> stations = Live.effective(Stations.all(), Collections.emptyMap());
 
-        List<Panel.Row> rows = Live.rows(stations, true, trains, Collections.emptyList(), w, NOW, NYC);
+        List<Panel.Row> rows = Live.rows(stations, true, trains, Collections.emptyList(), w, null, NOW, NYC);
 
         assertEquals(3, rows.size());
         assertEquals("Uptown F", rows.get(0).word);
         assertEquals("Uptown D", rows.get(1).word);
         assertEquals("Sunset", rows.get(2).word);
 
-        List<Panel.Row> noWeather = Live.rows(stations, false, trains, Collections.emptyList(), w, NOW, NYC);
+        List<Panel.Row> noWeather = Live.rows(stations, false, trains, Collections.emptyList(), w, null, NOW, NYC);
         assertEquals(2, noWeather.size());
+    }
+
+    @Test
+    public void todaysFactJoinsTheRowsAndComesFirst() {
+        long s = NOW / 1000;
+        List<Gtfs.Arrival> trains = Collections.singletonList(new Gtfs.Arrival("F", "F16N", s + 90));
+        List<Stations.Station> stations = Live.effective(Stations.all(), Collections.emptyMap());
+        Panel.Row fact = new Panel.Row("Law · 1878", "Boss Tweed died in the Ludlow Street Jail",
+                NOW - 3_600_000L, NOW + 3_600_000L, 0xFFC9A646, "fact");
+
+        List<Panel.Row> rows = Live.rows(stations, false, trains, Collections.emptyList(), null, fact, NOW, NYC);
+
+        assertEquals(2, rows.size());
+        assertEquals("Boss Tweed died in the Ludlow Street Jail", rows.get(0).headline);
+        assertEquals("Uptown F", rows.get(1).word);
+        assertEquals("", rows.get(1).headline);
     }
 }

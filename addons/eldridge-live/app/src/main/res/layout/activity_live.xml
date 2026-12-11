@@ -55,6 +55,9 @@
             <TextView android:id="@+id/weather" style="@style/Row" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="8dp" />
 
+            <TextView android:id="@+id/fact" style="@style/Row" android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
             <TextView android:id="@+id/refresh" style="@style/Row" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="@string/refresh" />
         </LinearLayout>
