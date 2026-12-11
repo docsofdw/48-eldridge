@@ -110,7 +110,8 @@ after 45 seconds, alerts after 5 minutes, the weather after 10 minutes. A failed
 and is not tried again for a minute (trains) or five (the rest). The J/Z feed is fetched only while Bowery or Essex
 St is on. Nothing is written to storage but the settings and the minute Home first showed the panel each day.
 While Home shows the panel, the add-on tells it once a minute that the next fact is there; once Home is off screen
-that stops too. Nothing runs in the background, and Home only
+that stops too. The launcher's clock screensaver (with `mono_home`) asks for the fact alone, which fetches nothing.
+Nothing runs in the background, and Home only
 reads while it is on screen. The weather uses the city's coordinates, not an address.
 
 Subway data is provided by the MTA under its [data feed terms](https://www.mta.info/developers); weather data by

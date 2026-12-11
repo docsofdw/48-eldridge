@@ -161,6 +161,38 @@ final class GameDay {
         return s >= 10 && s <= 120 ? s : TURN_DEFAULT;
     }
 
+    /** The add-on's fact among the turns: the first that brings its own headline, or null. */
+    static Turn factTurn(List<Turn> turns) {
+        for (Turn t : turns) if (!t.headline.isEmpty()) return t;
+        return null;
+    }
+
+    /**
+     * mono_home's screensaver: this minute's fact, read off the main thread with the selection "headline" (an add-on
+     * that knows it answers the fact alone and fetches nothing; one that does not answers its rows as usual), then
+     * {@code onFact} on the main thread with the fact or null.
+     */
+    void readFact(java.util.function.Consumer<Turn> onFact) {
+        try {
+            io.execute(() -> {
+                List<Object[]> rows = new ArrayList<>();
+                try (Cursor c = ctx.getContentResolver().query(uri, COLUMNS, "headline", null, null)) {
+                    int headline = c == null ? -1 : c.getColumnIndex(HEADLINE);
+                    while (c != null && c.moveToNext()) {
+                        rows.add(new Object[] {c.getString(0), c.getString(1), c.getLong(2), c.getLong(3), c.getInt(4),
+                                c.getString(5), c.getInt(6), headline >= 0 ? c.getString(headline) : null});
+                    }
+                } catch (RuntimeException gone) {
+                    return;
+                }
+                Turn fact = factTurn(fromRows(rows));
+                main.post(() -> onFact.accept(fact));
+            });
+        } catch (RejectedExecutionException shutDown) {
+            // The screensaver is closing.
+        }
+    }
+
     /**
      * mono_home's line under the panel in place of the dots: "01 / 03   next  Uptown B in 3 min". Empty for a single
      * turn; without {@code next} the counter stands alone.

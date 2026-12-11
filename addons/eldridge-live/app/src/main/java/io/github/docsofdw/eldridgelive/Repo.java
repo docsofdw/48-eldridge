@@ -104,6 +104,14 @@ final class Repo {
         return deck;
     }
 
+    /** The screensaver's rows: this minute's fact alone, or none when it is off; nothing is fetched. */
+    synchronized List<Panel.Row> factRows(long nowMs) {
+        if (!factOn()) return Collections.emptyList();
+        ZoneId zone = ZoneId.systemDefault();
+        Panel.Row fact = Facts.row(deck(), nowMs, zone, firstMinute(java.time.Instant.ofEpochMilli(nowMs).atZone(zone)));
+        return fact == null ? Collections.<Panel.Row>emptyList() : Collections.singletonList(fact);
+    }
+
     /** This minute's fact for the card's screen, or null when it is off. */
     Facts.Pick fact(long nowMs) {
         if (!factOn()) return null;

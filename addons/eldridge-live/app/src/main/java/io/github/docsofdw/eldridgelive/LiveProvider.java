@@ -58,11 +58,14 @@ public final class LiveProvider extends ContentProvider {
         if (ctx == null) return null;
         Repo repo = Repo.get(ctx);
         MatrixCursor c = new MatrixCursor(COLUMNS);
-        for (Panel.Row r : repo.rows(System.currentTimeMillis())) {
+        boolean factsOnly = Live.factsOnly(selection);
+        long now = System.currentTimeMillis();
+        for (Panel.Row r : factsOnly ? repo.factRows(now) : repo.rows(now)) {
             c.addRow(new Object[] {r.topLine, r.word, r.startMs, r.endMs, r.colour, r.source, TURN_SECONDS,
                     r.headline.isEmpty() ? null : r.headline});
         }
         c.setNotificationUri(ctx.getContentResolver(), TURNS);
+        if (factsOnly) return c;
         repo.refresh(null);
         Context app = ctx.getApplicationContext();
         TICK.post(() -> tickAfterRead(app));

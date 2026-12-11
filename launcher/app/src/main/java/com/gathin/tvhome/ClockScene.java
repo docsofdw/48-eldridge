@@ -10,6 +10,13 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.Typeface;
+import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextClock;
+import android.widget.TextView;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -17,6 +24,7 @@ import android.view.View;
 import android.widget.ImageView;
 
 import java.io.File;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -68,12 +76,31 @@ final class ClockScene {
     private String order;
     private Map<String, Set<String>> moods;
     private String latitude, longitude;
+    /**
+     * mono_home: the clock in the TV's monospace with a bar that fills each minute, the date and sunset on one line,
+     * and Eldridge Live's fact under them, all in the block that drifts; a soft shade follows it over the picture.
+     */
+    private boolean mono;
+    private View minuteFill;
+    private TextView factKicker, factHeadline;
+    private View factBar, factBlock;
+    private GradientDrawable shade;
+    private Context monoContext;
+    private String gameDayPackage;
+    private GameDay facts;
+    private final Runnable minuteBar = new Runnable() {
+        @Override
+        public void run() {
+            runMinuteBar();
+        }
+    };
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             moveClock();
             shiftGlow();
+            readFact();
             advanceWallpaper();
             handler.postDelayed(this, MOVE_MS);
         }
@@ -102,12 +129,22 @@ final class ClockScene {
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, MOVE_MS);
         clockRefresh.start();
+        if (mono) {
+            runMinuteBar();
+            if (facts == null && gameDayPackage != null) facts = GameDay.create(monoContext, gameDayPackage, handler, () -> { });
+            readFact();
+        }
         if (wallpaperFile != null && !wallpaperShown) loadWallpaper();
     }
 
     void stop() {
-        handler.removeCallbacksAndMessages(null);   // the tick and any glow steps still queued
+        handler.removeCallbacksAndMessages(null);   // the tick, the minute bar and any glow steps still queued
         clockRefresh.stop();
+        if (minuteFill != null) minuteFill.animate().cancel();
+        if (facts != null) {
+            facts.shutdown();
+            facts = null;
+        }
         content.animate().cancel();
         wallpaperGeneration++;   // a decode still running must not attach its picture to a stopped scene
     }
@@ -126,6 +163,7 @@ final class ClockScene {
         } catch (RuntimeException e) {
             return;
         }
+        if (cfg.monoHome) applyMono(ctx, cfg);
         // clock_glow false: plain black behind the clock (OLED); the clock itself still moves every minute.
         glowOff = !cfg.clockGlow;
         if (glowOff) ambient.setBackground(null);
@@ -251,7 +289,166 @@ final class ClockScene {
         if (parent.getWidth() > 0 && parent.getHeight() > 0) {
             glow.setGradientCenter((x + content.getWidth() / 2f) / parent.getWidth(),
                     (y + content.getHeight() / 2f) / parent.getHeight());
+            if (shade != null) {
+                shade.setGradientCenter((x + content.getWidth() / 2f) / parent.getWidth(),
+                        (y + content.getHeight() / 2f) / parent.getHeight());
+                shade.setGradientRadius(Math.max(content.getWidth(), content.getHeight()) * 0.95f);
+            }
         }
+    }
+
+    /** How far into its minute {@code nowMs} is, 0 to just under 1: where the minute bar starts. */
+    static float minuteProgress(long nowMs) {
+        return Math.floorMod(nowMs, 60_000L) / 60_000f;
+    }
+
+    /** "SUNSET 4:29 PM", or "SUNSET 16:29" with a 24-hour clock, for a sunset {@code minute} minutes into the day. */
+    static String sunsetLine(int minute, boolean h24) {
+        int h = minute / 60, m = minute % 60;
+        if (h24) return String.format(java.util.Locale.US, "SUNSET %02d:%02d", h, m);
+        int h12 = h % 12 == 0 ? 12 : h % 12;
+        return String.format(java.util.Locale.US, "SUNSET %d:%02d %s", h12, m, h < 12 ? "AM" : "PM");
+    }
+
+    /** The bar fills from where this minute is to its end, then starts again on the next minute. */
+    private void runMinuteBar() {
+        if (minuteFill == null) return;
+        long now = System.currentTimeMillis();
+        minuteFill.animate().cancel();
+        minuteFill.setScaleX(minuteProgress(now));
+        long left = 60_000L - Math.floorMod(now, 60_000L);
+        minuteFill.animate().scaleX(1f).setDuration(left).setInterpolator(new LinearInterpolator()).start();
+        handler.removeCallbacks(minuteBar);
+        handler.postDelayed(minuteBar, left + 20);
+    }
+
+    /** Eldridge Live's fact of the minute, or the fact lines hidden when there is none. */
+    private void readFact() {
+        if (facts == null) return;
+        facts.readFact(t -> {
+            if (factBlock == null) return;
+            if (t == null) {
+                factBlock.setVisibility(View.GONE);
+                return;
+            }
+            factKicker.setText(t.topLine);
+            factHeadline.setText(t.headline);
+            GradientDrawable bar = new GradientDrawable();
+            bar.setColor(t.colour);
+            factBar.setBackground(bar);
+            factBlock.setVisibility(View.VISIBLE);
+        });
+    }
+
+    /** mono_home: the clock block rebuilt as Home's Option A, and a shade under it that follows it as it drifts. */
+    private void applyMono(Context ctx, Config cfg) {
+        mono = true;
+        monoContext = ctx.getApplicationContext();
+        gameDayPackage = cfg.gameDay == null || cfg.gameDay.trim().isEmpty() ? null : cfg.gameDay.trim();
+        float dp = ctx.getResources().getDisplayMetrics().density;
+        Typeface monoFace = Typeface.MONOSPACE;
+        LinearLayout box = (LinearLayout) content;
+        LinearLayout clockRow = (LinearLayout) box.getChildAt(0);
+        TextClock clock = (TextClock) clockRow.getChildAt(0);
+        TextClock ampm = (TextClock) clockRow.getChildAt(1);
+        TextClock date = (TextClock) box.getChildAt(1);
+        clock.setTypeface(monoFace);
+        clock.setTextSize(104f);
+        clock.setLetterSpacing(0f);
+        clock.setTextColor(0xF2FFFFFF);
+        ampm.setTypeface(monoFace);
+        ampm.setTextSize(20f);
+        ampm.setLetterSpacing(0f);
+
+        FrameLayout bar = new FrameLayout(ctx);
+        View track = new View(ctx);
+        track.setBackgroundColor(0x33FFFFFF);
+        bar.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        minuteFill = new View(ctx);
+        minuteFill.setBackgroundColor(0xD9FFFFFF);
+        minuteFill.setPivotX(0f);
+        bar.addView(minuteFill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(Math.round(320 * dp), Math.round(2 * dp));
+        barLp.topMargin = Math.round(14 * dp);
+        barLp.setMarginStart(Math.round(4 * dp));
+        box.addView(bar, 1, barLp);
+
+        box.removeView(date);
+        date.setTypeface(monoFace);
+        date.setTextSize(14f);
+        date.setLetterSpacing(0.06f);
+        date.setTextColor(0xCCFFFFFF);
+        date.setFormat12Hour("EEE d MMM");
+        date.setFormat24Hour("EEE d MMM");
+        LinearLayout.LayoutParams dateLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dateLp.setMarginStart(0);
+        dateLp.topMargin = 0;
+        LinearLayout dateRow = new LinearLayout(ctx);
+        dateRow.setOrientation(LinearLayout.HORIZONTAL);
+        dateRow.addView(date, dateLp);
+        String lat = ctx.getString(R.string.latitude), lon = ctx.getString(R.string.longitude);
+        if (!lat.trim().isEmpty() && !lon.trim().isEmpty()) {
+            int[] sun = WallpaperMood.sun(LocalDate.now(), lat, lon, ZoneId.systemDefault());
+            TextView sunset = monoText(ctx, "   \u00B7   " + sunsetLine(sun[1], ClockFormat.is24(ctx, cfg.clockFormat)),
+                    14f, 0xCCFFFFFF, 0.06f);
+            dateRow.addView(sunset);
+        }
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = Math.round(14 * dp);
+        rowLp.setMarginStart(Math.round(4 * dp));
+        box.addView(dateRow, 2, rowLp);
+
+        LinearLayout fact = new LinearLayout(ctx);
+        fact.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout kickerRow = new LinearLayout(ctx);
+        kickerRow.setOrientation(LinearLayout.HORIZONTAL);
+        kickerRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        factBar = new View(ctx);
+        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(Math.round(3 * dp), Math.round(12 * dp));
+        fbLp.setMarginEnd(Math.round(9 * dp));
+        kickerRow.addView(factBar, fbLp);
+        factKicker = monoText(ctx, "", 12f, 0xB3FFFFFF, 0.06f);
+        factKicker.setAllCaps(true);
+        kickerRow.addView(factKicker);
+        fact.addView(kickerRow);
+        factHeadline = monoText(ctx, "", 17f, 0xEBFFFFFF, 0f);
+        LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        headLp.topMargin = Math.round(10 * dp);
+        fact.addView(factHeadline, headLp);
+        LinearLayout.LayoutParams factLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        factLp.topMargin = Math.round(30 * dp);
+        factLp.setMarginStart(Math.round(4 * dp));
+        fact.setVisibility(View.GONE);
+        factBlock = fact;
+        box.addView(fact, factLp);
+
+        // The shade sits between the picture and the block, and moves with the block (placeClock).
+        ViewGroup root = (ViewGroup) box.getParent();
+        View shadeView = new View(ctx);
+        shade = new GradientDrawable();
+        shade.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        shade.setColors(new int[] {0x8C000000, 0x4D000000, 0x00000000});
+        shade.setGradientRadius(600 * dp);
+        shadeView.setBackground(shade);
+        shadeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        root.addView(shadeView, root.indexOfChild(ambient) + 1, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private static TextView monoText(Context ctx, String text, float sp, int colour, float spacing) {
+        TextView t = new TextView(ctx);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setTextSize(sp);
+        t.setTextColor(colour);
+        t.setLetterSpacing(spacing);
+        t.setSingleLine(true);
+        t.setIncludeFontPadding(false);
+        t.setText(text);
+        return t;
     }
 
     private void shiftGlow() {

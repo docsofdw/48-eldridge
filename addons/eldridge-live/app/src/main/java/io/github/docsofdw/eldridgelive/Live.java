@@ -89,6 +89,14 @@ final class Live {
         return 60_000L - Math.floorMod(nowMs, 60_000L) + TICK_LATE_MS;
     }
 
+    /**
+     * The launcher's clock screensaver asks with the selection "headline": only the fact, and nothing fetched or
+     * ticked for it, so a screensaver left up all night does not pull the train feeds every minute.
+     */
+    static boolean factsOnly(String selection) {
+        return "headline".equals(selection);
+    }
+
     /** Whether Home read the panel recently enough that it is still on screen and listening. */
     static boolean homeReading(long lastReadMs, long nowMs) {
         return lastReadMs > 0 && nowMs - lastReadMs < HOME_QUIET_MS;
