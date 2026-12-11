@@ -25,10 +25,12 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
@@ -200,6 +202,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
     private TextView raceKicker, raceHeadline, raceSessions;
+    /** The turn the panel shows (showTurn), so a refresh of the same turn does not fade; empty until it draws. */
+    private String panelKey = "";
+    /** mono_home: the panel's counter line ("01 / 03   next  ...") stands in for the dots. */
+    private boolean monoHome;
+    private static final long PANEL_OUT_MS = 160, PANEL_IN_MS = 280;
     /** game_day: each team's next game from an add-on, rotating in the race panel; null when the key is off. */
     private GameDay gameDay;
     private View raceBar;
@@ -568,6 +575,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // The clock's own white for the date and the line before it, instead of their dimmed whites.
             ((TextView) findViewById(R.id.date)).setTextColor(Color.WHITE);
             findViewById(R.id.clockDivider).setBackgroundColor(Color.WHITE);
+            // Over a photo, a soft shadow under the header and the panel keeps them readable on a bright sky.
+            float dp = getResources().getDisplayMetrics().density;
+            for (int id : new int[] {R.id.greeting, R.id.clock, R.id.ampm, R.id.date, R.id.raceKicker, R.id.raceHeadline}) {
+                TextView text = findViewById(id);
+                if (text != null) text.setShadowLayer(8 * dp, 0f, 1 * dp, 0x66000000);
+            }
         }
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
             // Center Hebrew greetings over the numeric time, independent of a visible AM/PM label. The clock's row
@@ -595,6 +608,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         raceSessions = findViewById(R.id.raceSessions);
         raceBar = findViewById(R.id.raceBar);
         racePager = findViewById(R.id.racePager);
+        monoHome = cfg.monoHome;
+        if (monoHome) applyMonoHome();
         gameDay = GameDay.create(this, cfg.gameDay, handler, this::updatePanel);
         // The rotation runs on the clock that never jumps: setting the TV's time must not stall or stretch a turn.
         rotationStart = SystemClock.elapsedRealtime();
@@ -1376,6 +1391,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh.stop();
         handler.removeCallbacks(clockCheck);
         stopped = true;
+        panelKey = "";
         tileRefresh.onStop();
         // With a key helper on, the process stays in the foreground: Android sends RUNNING_LOW once, often while
         // Home is still in front (which keeps everything), and calls onTrimMemory again only when the level
@@ -2887,36 +2903,129 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         int on = GameDay.current(turns.size(), since, seconds);
         GameDay.Turn t = turns.get(on);
         if (t.f1) {
+            showTurn("f1", null);
             raceBar.setBackgroundResource(R.drawable.race_bar);
             raceSessions.setVisibility(View.VISIBLE);
             updateRace();
         } else {
-            GradientDrawable bar = new GradientDrawable();
-            bar.setCornerRadius(1.5f * density);
-            bar.setColor(t.colour);
-            raceBar.setBackground(bar);
-            raceKicker.setText(t.topLine);
+            CharSequence headline;
             if (!t.headline.isEmpty()) {
-                raceHeadline.setText(t.headline);
+                headline = t.headline;
             } else if (GameDay.live(t, now)) {
                 SpannableString live = new SpannableString("\u25CF  " + getString(R.string.game_live));
                 live.setSpan(new ForegroundColorSpan(RACE_RED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                raceHeadline.setText(live);
+                headline = live;
             } else {
                 String in = RaceWeekend.countdown(getResources(), GameDay.until(t, now));
-                raceHeadline.setText(t.word.isEmpty() ? in : getString(R.string.race_next, t.word, in));
+                headline = t.word.isEmpty() ? in : getString(R.string.race_next, t.word, in);
             }
-            // No session times for a game: the line takes no room, so the dots sit under the countdown.
-            raceSessions.setVisibility(View.GONE);
+            // The same turn whose countdown or train times moved on keeps its key: only a new turn, or a turn that
+            // now says something else (the add-on's next fact), fades.
+            String key = on + "|" + (t.headline.isEmpty() ? t.word : t.headline);
+            int colour = t.colour;
+            String kicker = t.topLine;
+            String counter = monoHome ? GameDay.counter(on, turns.size(),
+                    turnText(turns.get((on + 1) % turns.size()), now).toString()) : "";
+            showTurn(key, () -> {
+                GradientDrawable bar = new GradientDrawable();
+                bar.setCornerRadius(1.5f * density);
+                bar.setColor(colour);
+                raceBar.setBackground(bar);
+                raceKicker.setText(kicker);
+                raceHeadline.setText(headline);
+                raceSessions.setText(counter);
+            });
+            // No session times for a game: the line takes no room, so the dots sit under the countdown. With
+            // mono_home it holds the counter instead of the dots.
+            raceSessions.setVisibility(counter.isEmpty() ? View.GONE : View.VISIBLE);
             racePanel.setVisibility(View.VISIBLE);
         }
         showPager(turns.size(), on);
         if (turns.size() > 1 && !stopped) handler.postDelayed(turnTick, GameDay.delayToNextTurn(since, seconds));
     }
 
+    /** What a turn's big line says, for mono_home's "next" (the F1 weekend has its own panel and says nothing here). */
+    private CharSequence turnText(GameDay.Turn t, long now) {
+        if (t.f1) return "";
+        if (!t.headline.isEmpty()) return t.headline;
+        if (GameDay.live(t, now)) return getString(R.string.game_live);
+        String in = RaceWeekend.countdown(getResources(), GameDay.until(t, now));
+        return t.word.isEmpty() ? in : getString(R.string.race_next, t.word, in);
+    }
+
+    /**
+     * mono_home: the clock, a short date and the panel set in the TV's built-in monospace (no font in the APK), the
+     * panel's counter line in place of its dots, and the Settings button without its glass until it has focus.
+     */
+    private void applyMonoHome() {
+        Typeface mono = Typeface.MONOSPACE;
+        TextView clock = findViewById(R.id.clock);
+        clock.setTypeface(mono);
+        clock.setTextSize(48f);
+        clock.setLetterSpacing(0f);
+        TextView ampm = findViewById(R.id.ampm);
+        ampm.setTypeface(mono);
+        ampm.setLetterSpacing(0f);
+        android.widget.TextClock date = findViewById(R.id.date);
+        date.setTypeface(mono);
+        date.setTextSize(13f);
+        date.setLetterSpacing(0.08f);
+        date.setFormat12Hour("EEE d MMM");
+        date.setFormat24Hour("EEE d MMM");
+        date.setAllCaps(true);
+        raceKicker.setTypeface(mono);
+        raceKicker.setLetterSpacing(0.06f);
+        raceHeadline.setTypeface(mono);
+        raceHeadline.setTextSize(22f);
+        raceHeadline.setLetterSpacing(0f);
+        raceSessions.setTypeface(mono);
+        raceSessions.setTextSize(12f);
+        raceSessions.setLetterSpacing(0.02f);
+        raceSessions.setAllCaps(false);
+        raceSessions.setTextColor(0x99FFFFFF);
+        View settings = findViewById(R.id.btnSettings);
+        Drawable glass = settings.getBackground();
+        if (glass != null) {
+            StateListDrawable quiet = new StateListDrawable();
+            quiet.addState(new int[] {android.R.attr.state_focused}, glass);
+            quiet.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
+            settings.setBackground(quiet);
+        }
+    }
+
+    /**
+     * advanced_effects: a new turn in the panel fades out and in (PANEL_OUT_MS, then PANEL_IN_MS) instead of cutting.
+     * {@code apply} sets the turn's bar and text, at once or at the fade's low point; null only resets the fade.
+     * The first turn after Home comes back is drawn at once ({@link #panelKey} is cleared in onStop).
+     */
+    private void showTurn(String key, Runnable apply) {
+        View row = (View) raceKicker.getParent();
+        boolean fade = apply != null && advancedEffects && !reducedMotion && !panelKey.isEmpty()
+                && !panelKey.equals(key) && racePanel.getVisibility() == View.VISIBLE;
+        panelKey = key;
+        row.animate().cancel();
+        raceHeadline.animate().cancel();
+        raceSessions.animate().cancel();
+        if (!fade) {
+            if (apply != null) apply.run();
+            row.setAlpha(1f);
+            raceHeadline.setAlpha(1f);
+            raceSessions.setAlpha(1f);
+            return;
+        }
+        row.animate().alpha(0f).setDuration(PANEL_OUT_MS).start();
+        if (monoHome) raceSessions.animate().alpha(0f).setDuration(PANEL_OUT_MS).start();
+        raceHeadline.animate().alpha(0f).setDuration(PANEL_OUT_MS).withEndAction(() -> {
+            apply.run();
+            row.animate().alpha(1f).setDuration(PANEL_IN_MS).start();
+            raceHeadline.animate().alpha(1f).setDuration(PANEL_IN_MS).start();
+            if (monoHome) raceSessions.animate().alpha(1f).setDuration(PANEL_IN_MS).start();
+        }).start();
+    }
+
     /** One dot per turn, the one on screen bright; none for a single turn. */
     private void showPager(int count, int on) {
-        if (count < 2) {
+        if (count < 2 || monoHome) {
             racePager.setVisibility(View.GONE);
             return;
         }

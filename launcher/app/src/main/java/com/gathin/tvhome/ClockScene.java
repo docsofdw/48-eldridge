@@ -20,6 +20,7 @@ import java.io.File;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -42,6 +43,8 @@ final class ClockScene {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
+    /** shuffle: what this clock has shown, so no picture repeats before the group has gone round. */
+    private final Set<String> seen = new HashSet<>();
     private final View content;
     private final ClockRefresh clockRefresh;
     private final ImageView ambient;
@@ -211,7 +214,9 @@ final class ClockScene {
         shownMs = 0;
         // The same pick as Home's, so a shuffled collection stays shuffled and wallpaper_moods still
         // decides what may show at this hour.
-        File next = WallpaperRotation.pick(playable(), wallpaperFile.getName(), order, random);
+        File next = WallpaperRotation.ORDER_SHUFFLE.equals(order)
+                ? WallpaperRotation.pickFresh(playable(), seen, wallpaperFile.getName(), random)
+                : WallpaperRotation.pick(playable(), wallpaperFile.getName(), order, random);
         if (next.equals(wallpaperFile)) return;   // a mood group of one
         wallpaperFile = next;
         wallpaperShown = false;
