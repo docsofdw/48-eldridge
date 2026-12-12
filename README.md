@@ -34,6 +34,8 @@ CleanYourTV publishes no app in any app store, and clean-your-tv.net is not ours
 
 ## 48 Eldridge
 
+[Build the 60-photo Landmarks collection](eldridge/landmarks/README.md) from the private twelve-photo theme.
+
 Home-screen studies for the Google TV at this house. The launcher stays the upstream app. Beside it: a lookbook to choose from in the morning, and a theme folder for each look that `tools/theme.sh` can push. Nothing here is a debloat list, and these steps are for you to run. This repo does not connect to the set.
 
 Open the lookbook: [docs/views/index.html](docs/views/index.html). Each study is drawn at 1920×1080, with screenshots beside the live pages.
