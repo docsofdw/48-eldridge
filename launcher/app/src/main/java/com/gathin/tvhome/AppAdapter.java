@@ -503,7 +503,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (e.backdrop == null) e.backdrop = backdrop(e.icon, ambientColorAt(position));
             h.card.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, e.backdrop));
         }
-        if (e.banner != null) {
+        if (flatFocus) h.dockLabel.setVisibility(dockKind ? View.VISIBLE : View.GONE);
+        if (flatFocus && dockKind) {
+            h.icon.setImageDrawable(null);
+            h.banner.setImageDrawable(null);
+            h.label.setVisibility(View.GONE);
+            h.dockLabel.setText(e.label);
+            h.lightDock(focused);
+        } else if (e.banner != null) {
             h.icon.setImageDrawable(null);
             h.banner.setImageDrawable(e.banner);
             h.banner.setVisibility(View.VISIBLE);
@@ -927,6 +934,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         final ImageView banner;
         final ImageView icon;
         final TextView label;
+        final TextView dockLabel;
         final TextView name;
         final boolean animations;
         final boolean advancedEffects;
@@ -938,6 +946,16 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         /** A dock tile: it grows in place without advanced_effects' lift, which reads as off-centre in the band (#2135). */
         boolean inDock;
 
+        void lightDock(boolean focused) {
+            GradientDrawable surface = new GradientDrawable();
+            surface.setColor(focused ? 0xFFF5F7FA : 0xD0091420);
+            surface.setStroke(Math.round(card.getResources().getDisplayMetrics().density),
+                    focused ? 0xFFFFFFFF : 0x44FFFFFF);
+            surface.setCornerRadius(cornerRadius(card.getLayoutParams().width, card.getResources().getDisplayMetrics().density));
+            card.setBackground(surface);
+            dockLabel.setTextColor(focused ? 0xFF081322 : 0xFFF2F5F9);
+        }
+
         Holder(View v, TileListener listener, boolean animations, boolean advancedEffects,
                boolean reducedMotion, float restNameAlpha, boolean overshoot, boolean flatFocus) {
             super(v);
@@ -946,6 +964,17 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             banner = v.findViewById(R.id.banner);
             icon = v.findViewById(R.id.icon);
             label = v.findViewById(R.id.label);
+            dockLabel = flatFocus ? new TextView(v.getContext()) : null;
+            if (flatFocus) {
+                dockLabel.setGravity(android.view.Gravity.CENTER);
+                dockLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                dockLabel.setMaxLines(2);
+                dockLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                dockLabel.setAutoSizeTextTypeUniformWithConfiguration(10, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+                int pad = Math.round(8 * v.getResources().getDisplayMetrics().density);
+                dockLabel.setPadding(pad, 0, pad, 0);
+                ((FrameLayout) card).addView(dockLabel, new FrameLayout.LayoutParams(-1, -1));
+            }
             name = v.findViewById(R.id.name);
             this.animations = animations;
             this.advancedEffects = advancedEffects;
@@ -973,6 +1002,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             });
 
             card.setOnFocusChangeListener((view, focused) -> {
+                if (flatFocus && inDock) lightDock(focused);
                 view.animate().cancel();
                 banner.animate().cancel();
                 name.animate().cancel();

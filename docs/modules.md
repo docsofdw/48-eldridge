@@ -148,8 +148,12 @@ the `game_day` key (`config.xml` or a theme); there is no card prompt for it.
    note: Home shows it as the big line in place of the word and countdown, and in place of "Live now". It is one
    line, so keep it to about 44 characters. The launcher looks it up by name, not in the projection above, so
    answer it beside the seven columns; a provider that answers only the projection never sends one. With
-   `mono_home`, the clock screensaver asks once a minute with the selection `headline`, for the fact alone: an
+   `mono_home`, the clock screensaver requests only the fact with the selection `headline` once a minute during its first five minutes outside night hours: an
    add-on can then answer it without fetching anything, and one that ignores the selection answers its rows as usual.
+
+   In `mono_home`, countdowns marked `subway` in `calendar` come first. End `word` with a space and
+   the one-letter route, for example `Uptown D`. The last letter becomes the badge. Put the list of
+   lines before the first ` · ` in `top_line`. The station and any alerts after it stay visible.
 
    An empty cursor hides the panel. Keep it to what Home shows anyway: the provider is exported without a
    permission, so it must hold no links, accounts or other private data.

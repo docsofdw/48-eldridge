@@ -10,6 +10,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.TransitionDrawable;
+import android.os.SystemClock;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
@@ -24,7 +26,6 @@ import android.view.View;
 import android.widget.ImageView;
 
 import java.io.File;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -77,10 +78,21 @@ final class ClockScene {
     private Map<String, Set<String>> moods;
     private String latitude, longitude;
     /**
-     * mono_home: the clock in the TV's monospace with a bar that fills each minute, the date and sunset on one line,
+     * mono_home: the clock in the TV's monospace with a bar that fills each minute, the date and next solar event,
      * and Eldridge Live's fact under them, all in the block that drifts; a soft shade follows it over the picture.
      */
-    private boolean mono;
+    private boolean mono, h24, motion, running;
+    private long started;
+    private int stage = -1, corner = -1;
+    private float driftX, driftY;
+    private int[] costs = new int[4];
+    private TextClock digits, period;
+    private TextView solar, caption;
+    private View dateLine, progress, shadeView;
+    private Map<String, String> captions = java.util.Collections.emptyMap();
+    private String displayed;
+    private Drawable picture;
+    private final Runnable settle = this::showPicture;
     private View minuteFill;
     private TextView factKicker, factHeadline;
     private View factBar, factBlock;
@@ -99,9 +111,10 @@ final class ClockScene {
         @Override
         public void run() {
             moveClock();
-            shiftGlow();
-            readFact();
-            advanceWallpaper();
+            if (stage != Gallery.NIGHT) {
+                shiftGlow();
+                advanceWallpaper();
+            }
             handler.postDelayed(this, MOVE_MS);
         }
     };
@@ -121,23 +134,86 @@ final class ClockScene {
     }
 
     void start() {
+        running = true;
+        started = SystemClock.elapsedRealtime();
+        if (mono) updateStage();
         content.setAlpha(0f);
         content.post(() -> {
+            if (!running) return;
             placeClock();
-            content.animate().alpha(1f).setDuration(1200).start();
+            content.animate().alpha(1f).setDuration(mono && !motion ? 0 : 1200).start();
         });
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, MOVE_MS);
         clockRefresh.start();
-        if (mono) {
-            runMinuteBar();
-            if (facts == null && gameDayPackage != null) facts = GameDay.create(monoContext, gameDayPackage, handler, () -> { });
-            readFact();
+        if (stage != Gallery.NIGHT && wallpaperFile != null && !wallpaperShown) loadWallpaper();
+    }
+
+    /** Re-evaluate local time even across midnight and a timezone change, independent of photo rotation. */
+    private void updateStage() {
+        LocalDateTime now = LocalDateTime.now();
+        int previous = stage;
+        stage = Gallery.stage(SystemClock.elapsedRealtime() - started, now.getHour());
+        boolean small = stage >= Gallery.PHOTO;
+        boolean night = stage == Gallery.NIGHT;
+        if (previous != stage) {
+            if (night) {
+                wallpaperGeneration++;
+                handler.removeCallbacks(settle);
+                picture = null;
+                ambient.setImageDrawable(null);
+                wallpaperShown = false;
+                displayed = null;
+            } else if (previous == Gallery.NIGHT && wallpaperFile != null) {
+                List<File> group = playable();
+                if (!group.contains(wallpaperFile)) wallpaperFile = group.get(0);
+                loadWallpaper();
+            }
+            ambient.setVisibility(night ? View.INVISIBLE : View.VISIBLE);
+            shadeView.setVisibility(night ? View.GONE : View.VISIBLE);
+            dateLine.setVisibility(small ? View.GONE : View.VISIBLE);
+            progress.setVisibility(small || !motion ? View.GONE : View.VISIBLE);
+            digits.setTextSize(small ? 52f : 104f);
+            period.setTextSize(small ? 14f : 20f);
+            digits.setTextColor(night ? 0x70C8D3DF : 0xF2FFFFFF);
+            period.setTextColor(night ? 0x60C8D3DF : 0xCCFFFFFF);
+            if (small) {
+                handler.removeCallbacks(minuteBar);
+                minuteFill.animate().cancel();
+            } else if (motion) runMinuteBar();
         }
-        if (wallpaperFile != null && !wallpaperShown) loadWallpaper();
+        if (!small) {
+            String sun = Gallery.nextSun(now, latitude, longitude, ZoneId.systemDefault(), h24);
+            solar.setText(sun.isEmpty() ? "" : "   ·   " + sun);
+        }
+        updateCaption();
+        if (stage == Gallery.STORY) {
+            if (facts == null && gameDayPackage != null) {
+                facts = GameDay.create(monoContext, gameDayPackage, handler, () -> { });
+            }
+            readFact();
+        } else {
+            factBlock.setVisibility(View.GONE);
+            if (facts != null) {
+                facts.shutdown();
+                facts = null;
+            }
+        }
+    }
+
+    private void updateCaption() {
+        String name = stage == Gallery.PLACE && displayed != null ? captions.get(displayed) : null;
+        caption.setText(name);
+        caption.setVisibility(name == null ? View.GONE : View.VISIBLE);
     }
 
     void stop() {
+        running = false;
+        stage = -1;
+        if (mono) {
+            showPicture();
+            factBlock.setVisibility(View.GONE);
+        }
         handler.removeCallbacksAndMessages(null);   // the tick, the minute bar and any glow steps still queued
         clockRefresh.stop();
         if (minuteFill != null) minuteFill.animate().cancel();
@@ -185,11 +261,18 @@ final class ClockScene {
             rotationMs = cfg.wallpaperRotationMinutes * 60_000L;
             order = cfg.wallpaperOrder;
             moods = cfg.wallpaperMoods;
-            latitude = moods.isEmpty() ? "" : ctx.getString(R.string.latitude);
-            longitude = moods.isEmpty() ? "" : ctx.getString(R.string.longitude);
+            if (mono) captions = WallpaperCaptions.read(wallpaperFile.getParentFile());
+            if (!moods.isEmpty()) {
+                latitude = ctx.getString(R.string.latitude);
+                longitude = ctx.getString(R.string.longitude);
+            }
         }
         wallpaperShade = (cfg.clockWallpaperDim * 255 / 100) << 24;
         wallpaperRes = ctx.getResources();
+    }
+
+    private void showPicture() {
+        ambient.setImageDrawable(picture);
     }
 
     private void loadWallpaper() {
@@ -202,6 +285,7 @@ final class ClockScene {
         new Thread(() -> {
             Bitmap bmp = decode(file, w, h);
             if (bmp == null) return;
+            int[] sample = mono ? Gallery.costs(bmp, w, h) : null;
             handler.post(() -> {
                 if (generation != wallpaperGeneration || wallpaperShown) {
                     bmp.recycle();   // stopped meanwhile (or already shown): this picture was never attached
@@ -211,8 +295,23 @@ final class ClockScene {
                 // As the image, not the background: a background is stretched to the view, so a picture of
                 // another shape than the screen would be distorted. centerCrop scales and crops it like Home.
                 ambient.setBackground(null);
-                ambient.setImageDrawable(new LayerDrawable(new Drawable[]{
-                        new BitmapDrawable(res, bmp), new ColorDrawable(shade)}));
+                Drawable next = new LayerDrawable(new Drawable[]{
+                        new BitmapDrawable(res, bmp), new ColorDrawable(shade)});
+                if (mono) {
+                    displayed = file.getName();
+                    costs = sample;
+                    updateCaption();
+                    if (picture == null || !motion) placeClock();
+                }
+                Drawable old = picture;
+                picture = next;
+                if (old == null || !motion) showPicture();
+                else {
+                    TransitionDrawable fade = new TransitionDrawable(new Drawable[]{old, next});
+                    ambient.setImageDrawable(fade);
+                    fade.startTransition((int) Gallery.FADE_MS);
+                    handler.postDelayed(settle, Gallery.FADE_MS + 50);
+                }
             });
         }, "clock-wallpaper").start();
     }
@@ -271,7 +370,15 @@ final class ClockScene {
     }
 
     private void moveClock() {
+        if (mono && !motion) {
+            updateStage();
+            placeClock();
+            return;
+        }
         content.animate().alpha(0f).setDuration(900).withLayer().withEndAction(() -> {
+            if (!running) return;
+            // Update stage and anchor at the fade's low point, after the next decode normally arrives.
+            if (mono) updateStage();
             placeClock();
             content.animate().alpha(1f).setDuration(1200).withLayer().start();
         }).start();
@@ -279,6 +386,13 @@ final class ClockScene {
 
     /** A random spot that keeps the whole clock on screen, with the glow centred behind it. */
     private void placeClock() {
+        if (mono) {
+            corner = Gallery.corner(costs, corner);
+            driftX = .06f + random.nextFloat() * .045f;
+            driftY = .06f + random.nextFloat() * .045f;
+            alignClock();
+            return;
+        }
         View parent = (View) content.getParent();
         int maxX = Math.max(0, parent.getWidth() - content.getWidth());
         int maxY = Math.max(0, parent.getHeight() - content.getHeight());
@@ -289,25 +403,30 @@ final class ClockScene {
         if (parent.getWidth() > 0 && parent.getHeight() > 0) {
             glow.setGradientCenter((x + content.getWidth() / 2f) / parent.getWidth(),
                     (y + content.getHeight() / 2f) / parent.getHeight());
-            if (shade != null) {
-                shade.setGradientCenter((x + content.getWidth() / 2f) / parent.getWidth(),
-                        (y + content.getHeight() / 2f) / parent.getHeight());
-                shade.setGradientRadius(Math.max(content.getWidth(), content.getHeight()) * 0.95f);
-            }
         }
+    }
+
+    // Re-anchor when a fact, a wider hour or a new stage changes the measured bounds.
+    private void alignClock() {
+        View parent = (View) content.getParent();
+        int w = parent.getWidth(), h = parent.getHeight();
+        if (corner < 0 || w == 0 || h == 0) return;
+        int dx = Math.max(0, w - content.getWidth()), dy = Math.max(0, h - content.getHeight());
+        float insetX = Math.min(dx / 2f, w * driftX);
+        float insetY = Math.min(dy / 2f, h * driftY);
+        float x = (corner & 1) == 0 ? insetX : dx - insetX;
+        float y = corner < 2 ? insetY : dy - insetY;
+        content.setX(x);
+        content.setY(y);
+        int alpha = Gallery.shade(costs[corner]);
+        shade.setColors(new int[]{alpha << 24 | 0x060F1B, (alpha * 3 / 4) << 24 | 0x060F1B, 0});
+        shade.setGradientCenter((x + content.getWidth() / 2f) / w, (y + content.getHeight() / 2f) / h);
+        shade.setGradientRadius(Math.max(content.getWidth(), content.getHeight()) * 1.2f);
     }
 
     /** How far into its minute {@code nowMs} is, 0 to just under 1: where the minute bar starts. */
     static float minuteProgress(long nowMs) {
         return Math.floorMod(nowMs, 60_000L) / 60_000f;
-    }
-
-    /** "SUNSET 4:29 PM", or "SUNSET 16:29" with a 24-hour clock, for a sunset {@code minute} minutes into the day. */
-    static String sunsetLine(int minute, boolean h24) {
-        int h = minute / 60, m = minute % 60;
-        if (h24) return String.format(java.util.Locale.US, "SUNSET %02d:%02d", h, m);
-        int h12 = h % 12 == 0 ? 12 : h % 12;
-        return String.format(java.util.Locale.US, "SUNSET %d:%02d %s", h12, m, h < 12 ? "AM" : "PM");
     }
 
     /** The bar fills from where this minute is to its end, then starts again on the next minute. */
@@ -325,8 +444,9 @@ final class ClockScene {
     /** Eldridge Live's fact of the minute, or the fact lines hidden when there is none. */
     private void readFact() {
         if (facts == null) return;
-        facts.readFact(t -> {
-            if (factBlock == null) return;
+        GameDay request = facts;
+        request.readFact(t -> {
+            if (!running || stage != Gallery.STORY || facts != request) return;
             if (t == null) {
                 factBlock.setVisibility(View.GONE);
                 return;
@@ -343,6 +463,10 @@ final class ClockScene {
     /** mono_home: the clock block rebuilt as Home's Option A, and a shade under it that follows it as it drifts. */
     private void applyMono(Context ctx, Config cfg) {
         mono = true;
+        h24 = ClockFormat.is24(ctx, cfg.clockFormat);
+        latitude = ctx.getString(R.string.latitude);
+        longitude = ctx.getString(R.string.longitude);
+        motion = cfg.animations && cfg.advancedEffects && !cfg.reducedMotion;
         monoContext = ctx.getApplicationContext();
         gameDayPackage = cfg.gameDay == null || cfg.gameDay.trim().isEmpty() ? null : cfg.gameDay.trim();
         float dp = ctx.getResources().getDisplayMetrics().density;
@@ -352,6 +476,8 @@ final class ClockScene {
         TextClock clock = (TextClock) clockRow.getChildAt(0);
         TextClock ampm = (TextClock) clockRow.getChildAt(1);
         TextClock date = (TextClock) box.getChildAt(1);
+        digits = clock;
+        period = ampm;
         clock.setTypeface(monoFace);
         clock.setTextSize(104f);
         clock.setLetterSpacing(0f);
@@ -361,11 +487,12 @@ final class ClockScene {
         ampm.setLetterSpacing(0f);
 
         FrameLayout bar = new FrameLayout(ctx);
+        progress = bar;
         View track = new View(ctx);
         track.setBackgroundColor(0x33FFFFFF);
         bar.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         minuteFill = new View(ctx);
-        minuteFill.setBackgroundColor(0xD9FFFFFF);
+        minuteFill.setBackgroundColor(0xFFFFD39D);
         minuteFill.setPivotX(0f);
         bar.addView(minuteFill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(Math.round(320 * dp), Math.round(2 * dp));
@@ -387,13 +514,9 @@ final class ClockScene {
         LinearLayout dateRow = new LinearLayout(ctx);
         dateRow.setOrientation(LinearLayout.HORIZONTAL);
         dateRow.addView(date, dateLp);
-        String lat = ctx.getString(R.string.latitude), lon = ctx.getString(R.string.longitude);
-        if (!lat.trim().isEmpty() && !lon.trim().isEmpty()) {
-            int[] sun = WallpaperMood.sun(LocalDate.now(), lat, lon, ZoneId.systemDefault());
-            TextView sunset = monoText(ctx, "   \u00B7   " + sunsetLine(sun[1], ClockFormat.is24(ctx, cfg.clockFormat)),
-                    14f, 0xCCFFFFFF, 0.06f);
-            dateRow.addView(sunset);
-        }
+        dateLine = dateRow;
+        solar = monoText(ctx, "", 14f, 0xFFFFD39D, 0.04f);
+        dateRow.addView(solar);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.topMargin = Math.round(14 * dp);
@@ -411,6 +534,9 @@ final class ClockScene {
         kickerRow.addView(factBar, fbLp);
         factKicker = monoText(ctx, "", 12f, 0xB3FFFFFF, 0.06f);
         factKicker.setAllCaps(true);
+        factKicker.setTextColor(0xDCFFFFFF);
+        factKicker.setMaxWidth(Math.round(480 * dp));
+        factKicker.setEllipsize(android.text.TextUtils.TruncateAt.END);
         kickerRow.addView(factKicker);
         fact.addView(kickerRow);
         factHeadline = monoText(ctx, "", 17f, 0xEBFFFFFF, 0f);
@@ -428,7 +554,15 @@ final class ClockScene {
 
         // The shade sits between the picture and the block, and moves with the block (placeClock).
         ViewGroup root = (ViewGroup) box.getParent();
-        View shadeView = new View(ctx);
+        caption = monoText(ctx, "", 15f, 0xF2FFFFFF, 0.05f);
+        caption.setAllCaps(true);
+        caption.setMaxWidth(Math.round(460 * dp));
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(caption, new LinearLayout.LayoutParams(factLp));
+        shadeView = new View(ctx);
+        content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) alignClock();
+        });
         shade = new GradientDrawable();
         shade.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         shade.setColors(new int[] {0x8C000000, 0x4D000000, 0x00000000});
@@ -447,6 +581,7 @@ final class ClockScene {
         t.setLetterSpacing(spacing);
         t.setSingleLine(true);
         t.setIncludeFontPadding(false);
+        t.setShadowLayer(3 * ctx.getResources().getDisplayMetrics().density, 0f, 1f, 0xCC000000);
         t.setText(text);
         return t;
     }

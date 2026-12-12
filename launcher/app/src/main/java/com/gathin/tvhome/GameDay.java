@@ -149,7 +149,7 @@ final class GameDay {
             String word = r[1] instanceof String ? (String) r[1] : "";
             int colour = r[4] instanceof Number ? ((Number) r[4]).intValue() : 0xFFFFFFFF;
             String headline = r.length > 7 && r[7] instanceof String ? ((String) r[7]).trim() : "";
-            out.add(new Turn((String) r[0], word, start, end, colour, headline, false));
+            out.add(new Turn((String) r[0], word, start, end, colour, headline, false, "subway".equals(r[5])));
         }
         return out;
     }
@@ -193,16 +193,6 @@ final class GameDay {
         }
     }
 
-    /**
-     * mono_home's line under the panel in place of the dots: "01 / 03   next  Uptown B in 3 min". Empty for a single
-     * turn; without {@code next} the counter stands alone.
-     */
-    static String counter(int on, int count, String next) {
-        if (count < 2) return "";
-        String c = String.format(java.util.Locale.US, "%02d / %02d", on + 1, count);
-        return next == null || next.isEmpty() ? c : c + "   next  " + next;
-    }
-
     /** One turn in the rotation: a game from the add-on, or the theme's F1 weekend ({@link #f1}). */
     static final class Turn {
         final String topLine;
@@ -216,12 +206,18 @@ final class GameDay {
         /** The add-on's own big line, shown in place of the countdown; empty for a countdown. */
         final String headline;
         final boolean f1;
+        final String route;
 
-        Turn(String topLine, String word, long startMs, long endMs, int colour) {
-            this(topLine, word, startMs, endMs, colour, "", false);
+        /** Eldridge Live sends a direction and a single route letter in a subway row only. */
+        String direction() {
+            return route.isEmpty() ? word : word.substring(0, word.length() - 2);
         }
 
-        private Turn(String topLine, String word, long startMs, long endMs, int colour, String headline, boolean f1) {
+        Turn(String topLine, String word, long startMs, long endMs, int colour) {
+            this(topLine, word, startMs, endMs, colour, "", false, false);
+        }
+
+        private Turn(String topLine, String word, long startMs, long endMs, int colour, String headline, boolean f1, boolean subway) {
             this.topLine = topLine;
             this.word = word;
             this.startMs = startMs;
@@ -229,6 +225,9 @@ final class GameDay {
             this.colour = colour;
             this.headline = headline;
             this.f1 = f1;
+            int split = word.lastIndexOf(' ');
+            route = subway && headline.isEmpty() && split > 0 && split == word.length() - 2
+                    ? word.substring(split + 1) : "";
         }
     }
 
@@ -243,7 +242,7 @@ final class GameDay {
         }
         if (f1 != null) {
             long key = f1.live == null && f1.next != null ? f1.next.start.toEpochMilli() : nowMs;
-            out.add(new Turn("", "", key, Long.MAX_VALUE, 0, "", true));
+            out.add(new Turn("", "", key, Long.MAX_VALUE, 0, "", true, false));
         }
         Collections.sort(out, Comparator.comparingLong(t -> t.startMs));
         return out;

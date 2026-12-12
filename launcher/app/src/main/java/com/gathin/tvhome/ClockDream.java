@@ -4,7 +4,7 @@ import android.service.dreams.DreamService;
 
 /**
  * Screensaver: the launcher's thin clock and date on black, over a slow ambient glow (ClockScene).
- * No network, no images: cheap enough for a 1 GB TV.
+ * Optional local wallpaper rotation. The launcher stays offline.
  */
 public class ClockDream extends DreamService {
 

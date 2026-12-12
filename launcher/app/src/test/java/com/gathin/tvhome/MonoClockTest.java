@@ -20,10 +20,10 @@ public class MonoClockTest {
     }
 
     @Test public void theSunsetLineFollowsTheClocksFormat() {
-        assertEquals("SUNSET 4:29 PM", ClockScene.sunsetLine(16 * 60 + 29, false));
-        assertEquals("SUNSET 16:29", ClockScene.sunsetLine(16 * 60 + 29, true));
-        assertEquals("SUNSET 12:00 PM", ClockScene.sunsetLine(12 * 60, false));
-        assertEquals("SUNSET 12:30 AM", ClockScene.sunsetLine(30, false));
+        assertEquals("SUNSET 4:29 PM", Gallery.time("SUNSET", 16 * 60 + 29, false));
+        assertEquals("SUNSET 16:29", Gallery.time("SUNSET", 16 * 60 + 29, true));
+        assertEquals("SUNSET 12:00 PM", Gallery.time("SUNSET", 12 * 60, false));
+        assertEquals("SUNSET 12:30 AM", Gallery.time("SUNSET", 30, false));
     }
 
     @Test public void theFactIsTheFirstTurnWithAHeadline() {

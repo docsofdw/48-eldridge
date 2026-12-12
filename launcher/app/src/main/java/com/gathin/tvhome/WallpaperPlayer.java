@@ -50,11 +50,12 @@ final class WallpaperPlayer {
     /** The picture on screen, released once the next one has been drawn. */
     private Bitmap current;
     /**
-     * advanced_effects: a new picture of the rotation fades in over the old one (CROSSFADE_MS) instead of cutting.
+     * advanced_effects: a new picture of the rotation fades in over the old one (fadeMs) instead of cutting.
      * The second view exists only from the first change on, and holds a picture only while it fades.
      */
     private final boolean crossfade;
-    private static final long CROSSFADE_MS = 900;
+    private final long fadeMs;
+    private final boolean mono;
     private ImageView fadeView;
     private Runnable fadeEnd;
     /** shuffle: the pictures shown since the collection last went round, so none repeats before all have shown. */
@@ -84,6 +85,8 @@ final class WallpaperPlayer {
         // The dim is painted into the picture (decode), so no full-screen shade layer is drawn on every frame.
         dimColor = config.wallpaperDim > 0 ? (config.wallpaperDim * 255 / 100) << 24 : 0;
         order = config.wallpaperOrder;
+        mono = config.monoHome;
+        fadeMs = mono ? Gallery.FADE_MS : 900;
         crossfade = config.animations && config.advancedEffects && !config.reducedMotion;
         preferences = context.getSharedPreferences("wallpaper_rotation", Context.MODE_PRIVATE);
         moods = config.wallpaperMoods;
@@ -346,7 +349,7 @@ final class WallpaperPlayer {
             }
         };
         fadeEnd = end;
-        fadeView.animate().alpha(1f).setDuration(CROSSFADE_MS).withEndAction(end).start();
+        fadeView.animate().alpha(1f).setDuration(fadeMs).withEndAction(end).start();
     }
 
     /** A fade still running ends at once: the new picture in place, the old one let go. */
@@ -379,10 +382,21 @@ final class WallpaperPlayer {
             // and the GPU converts the full-screen picture on every frame: ~90% late frames on a MiTV-MOOQ1 (Mali,
             // Android 10) against 0% for the same picture without the profile.
             options.inPreferredColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
-            options.inMutable = dimColor != 0;
+            options.inMutable = dimColor != 0 || mono;
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
             if (dimColor != 0) new Canvas(decoded).drawColor(dimColor);
+            if (mono) {
+                // Home has a fixed left header. Keep the right edge clear and bake the shade into this decode.
+                int alpha = Gallery.shade(Gallery.costs(decoded, width, height)[0]);
+                float visible = Math.min(decoded.getWidth(), decoded.getHeight() * (float) width / height);
+                float start = (decoded.getWidth() - visible) / 2f;
+                android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.DITHER_FLAG);
+                paint.setShader(new android.graphics.LinearGradient(start, 0, start + visible * .82f, 0,
+                        new int[]{alpha << 24 | 0x060F1B, (alpha * 7 / 8) << 24 | 0x060F1B, 0},
+                        new float[]{0f, .55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                new Canvas(decoded).drawPaint(paint);
+            }
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
