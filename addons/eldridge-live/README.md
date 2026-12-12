@@ -62,6 +62,11 @@ the passage behind it was found word for word on its page, and every number in t
 that could not be checked was left out. To add one, give it a page whose text states it, a headline of at most 44
 characters and a text of at most 160; `DeckTest` holds the deck to those rules and refuses a repeated fact.
 
+Write each headline so it makes sense on its own, even when it appears between train arrivals.
+Choose a detail from the longer text that is easy to picture. For example, “Inmates smuggled in a gift
+for the warden” leaves the silver cup for the full story. Keep the year and street in the smaller line
+when the headline works without them.
+
 The fact depends only on the minute, and for the first ones of the day on the minute Home first showed the panel
 that day, which is all the add-on stores for it; nothing is fetched. Each tag shows all its facts before one comes back.
 
