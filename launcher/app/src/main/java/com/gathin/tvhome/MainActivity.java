@@ -204,7 +204,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private TextView raceKicker, raceHeadline, raceSessions;
     /** The turn the panel shows (showTurn), so a refresh of the same turn does not fade; empty until it draws. */
     private String panelKey = "";
-    /** mono_home: the panel's counter line ("01 / 03   next  ...") stands in for the dots. */
+    /** mono_home: quiet dock, no pager and a route badge on subway turns. */
     private boolean monoHome;
     private static final long PANEL_OUT_MS = 160, PANEL_IN_MS = 280;
     /** game_day: each team's next game from an add-on, rotating in the race panel; null when the key is off. */
@@ -2899,18 +2899,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             racePanel.setVisibility(View.GONE);
             return;
         }
+        // Lead with the next departure. Keep chronological order within each group.
+        if (monoHome) turns.sort(java.util.Comparator.comparing(t -> t.route.isEmpty()));
         int seconds = gameDay.turnSeconds();
         long since = SystemClock.elapsedRealtime() - rotationStart;
         int on = GameDay.current(turns.size(), since, seconds);
         GameDay.Turn t = turns.get(on);
         if (t.f1) {
             showTurn("f1", null);
+            if (monoHome) {
+                raceBar.setVisibility(View.VISIBLE);
+                raceHeadline.setTextSize(22f);
+            }
             raceBar.setBackgroundResource(R.drawable.race_bar);
             raceSessions.setVisibility(View.VISIBLE);
             updateRace();
         } else {
             CharSequence headline;
-            if (!t.headline.isEmpty()) {
+            boolean train = monoHome && !t.route.isEmpty() && t.startMs > now;
+            if (train) {
+                String remaining = RaceWeekend.countdown(getResources(), GameDay.until(t, now));
+                SpannableString row = new SpannableString(t.route + " " + t.direction() + " · " + remaining);
+                row.setSpan(new RouteBadge(t.colour), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                headline = row;
+            } else if (!t.headline.isEmpty()) {
                 headline = t.headline;
             } else if (GameDay.live(t, now)) {
                 SpannableString live = new SpannableString("\u25CF  " + getString(R.string.game_live));
@@ -2924,9 +2936,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // now says something else (the add-on's next fact), fades.
             String key = on + "|" + (t.headline.isEmpty() ? t.word : t.headline);
             int colour = t.colour;
-            String kicker = t.topLine;
-            String counter = monoHome ? GameDay.counter(on, turns.size(),
-                    turnText(turns.get((on + 1) % turns.size()), now).toString()) : "";
+            int split = t.topLine.indexOf(" · ");
+            String kicker = train && split > 0 ? t.topLine.substring(split + 3) : t.topLine;
             showTurn(key, () -> {
                 GradientDrawable bar = new GradientDrawable();
                 bar.setCornerRadius(1.5f * density);
@@ -2934,29 +2945,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 raceBar.setBackground(bar);
                 raceKicker.setText(kicker);
                 raceHeadline.setText(headline);
-                raceSessions.setText(counter);
+                if (monoHome) {
+                    raceHeadline.setTextSize(train ? 31f : 22f);
+                    raceBar.setVisibility(train ? View.GONE : View.VISIBLE);
+                }
             });
-            // No session times for a game: the line takes no room, so the dots sit under the countdown. With
-            // mono_home it holds the counter instead of the dots.
-            raceSessions.setVisibility(counter.isEmpty() ? View.GONE : View.VISIBLE);
+            raceSessions.setVisibility(View.GONE);
             racePanel.setVisibility(View.VISIBLE);
         }
         showPager(turns.size(), on);
         if (turns.size() > 1 && !stopped) handler.postDelayed(turnTick, GameDay.delayToNextTurn(since, seconds));
     }
 
-    /** What a turn's big line says, for mono_home's "next" (the F1 weekend has its own panel and says nothing here). */
-    private CharSequence turnText(GameDay.Turn t, long now) {
-        if (t.f1) return "";
-        if (!t.headline.isEmpty()) return t.headline;
-        if (GameDay.live(t, now)) return getString(R.string.game_live);
-        String in = RaceWeekend.countdown(getResources(), GameDay.until(t, now));
-        return t.word.isEmpty() ? in : getString(R.string.race_next, t.word, in);
-    }
-
     /**
      * mono_home: the clock, a short date and the panel set in the TV's built-in monospace (no font in the APK), the
-     * panel's counter line in place of its dots, and the Settings button without its glass until it has focus.
+     * panel without a pager, and the Settings button without its glass until it has focus.
      */
     private void applyMonoHome() {
         Typeface mono = Typeface.MONOSPACE;
@@ -2975,6 +2978,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         date.setFormat24Hour("EEE d MMM");
         date.setAllCaps(true);
         raceKicker.setTypeface(mono);
+        raceKicker.setTextSize(14f);
+        raceKicker.setShadowLayer(4 * density, 0f, 1f, 0xCC000000);
+        raceHeadline.setShadowLayer(4 * density, 0f, 1f, 0xCC000000);
+        raceKicker.setTextColor(0xE6FFFFFF);
         raceKicker.setLetterSpacing(0.06f);
         raceHeadline.setTypeface(mono);
         raceHeadline.setTextSize(22f);

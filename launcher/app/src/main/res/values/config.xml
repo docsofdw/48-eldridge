@@ -548,12 +548,9 @@
          The grid then draws into a hardware layer, about 6 MB of graphics memory at 1080p, so it is off by default.
          Can also be set with "fade_rows": true in a theme's config.json. -->
     <bool name="fade_rows">false</bool>
-    <!-- A plain, technical Home: the clock (smaller, with a short date under it), the panel under the clock and its
-         counter in the TV's built-in monospace typeface ("01 / 03   next  Uptown B in 3 min" in place of the dots), the
-         Settings button without its glass until it has focus, and a flat focus on the tiles: the highlight alone, no
-         zoom or lift. The clock screensaver follows: the clock in the same type with a bar that fills each minute, the
-         date and sunset on one line and the game_day add-on's fact under them, all drifting together with a soft shade
-         under them. Needs no font in the APK. Can also be set with "mono_home": true in a theme's config.json. -->
+    <!-- Opt-in monospace clock, adaptive shading, text dock and subway badges. The screensaver
+         moves from local stories to captions to a small drifting clock, dim on black from 23:00 to 06:00.
+         A theme can set "mono_home": true in config.json. -->
     <bool name="mono_home">false</bool>
     <!-- Minutes Home may sit untouched before it shows the clock screensaver (ClockActivity); 0 turns it off.
          Unlike the system screensaver this never starts over live TV or an app, which matters on TVs whose

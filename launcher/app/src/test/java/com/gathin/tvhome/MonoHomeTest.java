@@ -4,21 +4,18 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** mono_home: the panel's counter line and the flat focus, as plain JVM tests. */
+/** mono_home: subway labels and the flat focus, as plain JVM tests. */
 public class MonoHomeTest {
 
-    @Test public void theCounterNumbersTheTurnAndNamesTheNextOne() {
-        assertEquals("01 / 03   next  Uptown B in 3 min", GameDay.counter(0, 3, "Uptown B in 3 min"));
-        assertEquals("03 / 03   next  Crowds lined Delancey St", GameDay.counter(2, 3, "Crowds lined Delancey St"));
-    }
-
-    @Test public void aSingleTurnHasNoCounter() {
-        assertEquals("", GameDay.counter(0, 1, "anything"));
-        assertEquals("", GameDay.counter(0, 0, ""));
-    }
-
-    @Test public void withoutANextLineTheCounterStandsAlone() {
-        assertEquals("02 / 04", GameDay.counter(1, 4, ""));
+    @Test public void routeIsOnlyExtractedFromSubwayCountdownRows() {
+        java.util.List<GameDay.Turn> turns = GameDay.fromRows(java.util.Arrays.asList(
+                new Object[]{"B D · Grand St", "Uptown D", 1000L, 1001L, 0, "subway", 10},
+                new Object[]{"Game", "Group D", 1000L, 2000L, 0, "sports", 10},
+                new Object[]{"Station", "Uptown", 1000L, 1001L, 0, "subway", 10},
+                new Object[]{"Station", "Uptown D", 1000L, 1001L, 0, "subway", 10, "Suspended"}));
+        assertEquals("D", turns.get(0).route);
+        assertEquals("Uptown", turns.get(0).direction());
+        for (int i = 1; i < turns.size(); i++) assertEquals("", turns.get(i).route);
     }
 
     @Test public void aFlatFocusDoesNotZoom() {
